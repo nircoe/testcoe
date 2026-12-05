@@ -46,5 +46,6 @@ with color-coded status indicators:
 - `R` - Currently running
 - `P` - Passed
 - `F` - Failed
+- `S` - Skipped
 
 When all tests complete, a summary will show the total number of tests, passes, and failures.

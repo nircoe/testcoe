@@ -1,7 +1,6 @@
 # testcoe Test Filtering Example
 
-This example demonstrates how to use testcoe's test filtering capabilities to run specific test suites or
-individual tests.
+Runs all tests, a single test suite or a single test with testcoe.
 
 ## Files
 
@@ -35,6 +34,12 @@ cmake --build .
 ./examples/filter/filter_example --test=StringSuite.Length
 ```
 
+### Make skips fail the run:
+```bash
+TESTCOE_SKIPPED_AS_FAILED=1 ./examples/filter/filter_example --suite=SkipSuite
+```
+Exits non-zero because `SkipSuite.MissingDevice` skips itself. Without the variable it exits 0.
+
 ### Show help message:
 ```bash
 ./examples/filter/filter_example --help
@@ -42,7 +47,7 @@ cmake --build .
 
 ## Test Suites Available
 
-The example contains three test suites:
+The example contains four test suites:
 
 1. **MathSuite** - Basic mathematical operations:
    - Addition
@@ -59,6 +64,9 @@ The example contains three test suites:
    - Size
    - PushBack
    - Clear
+
+4. **SkipSuite** - A test that skips itself with `GTEST_SKIP()`:
+   - MissingDevice
 
 ## Key Points
 
