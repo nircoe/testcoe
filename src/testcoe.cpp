@@ -1,4 +1,7 @@
 #include <testcoe.hpp>
+#include <gtest/gtest.h>
+#include <cstddef>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace testcoe
@@ -39,6 +42,33 @@ namespace testcoe
         init_helper();
     }
 
+    static bool skipped_as_failed()
+    {
+#ifdef _MSC_VER
+        // MSVC flags std::getenv as unsafe (C4996), an error under /WX. MinGW may lack _dupenv_s.
+        char *value = nullptr;
+        std::size_t length = 0;
+        if (_dupenv_s(&value, &length, "TESTCOE_SKIPPED_AS_FAILED") != 0 || !value) return false;
+        std::string flag = value;
+        std::free(value);
+#else
+        const char *value = std::getenv("TESTCOE_SKIPPED_AS_FAILED");
+        if (!value) return false;
+        std::string flag = value;
+#endif
+        // "0" counts as off, so CI can turn it off without unsetting it
+        return !flag.empty() && flag != "0";
+    }
+
+    static int run_all_tests()
+    {
+        int result = RUN_ALL_TESTS();
+        if (result == 0 && ::testing::UnitTest::GetInstance()->skipped_test_count() > 0 && skipped_as_failed())
+            return 1;
+
+        return result;
+    }
+
     bool is_initialized()
     {
         return s_initialized;
@@ -48,7 +78,7 @@ namespace testcoe
     {
         if (!s_initialized) throw std::runtime_error("testcoe is not initialized");
 
-        return RUN_ALL_TESTS();
+        return run_all_tests();
     }
 
     int run(const std::string &test_filter)
@@ -58,7 +88,7 @@ namespace testcoe
         if (test_filter.empty()) throw std::invalid_argument("Empty test filter passed to testcoe::run");
 
         ::testing::GTEST_FLAG(filter) = test_filter;
-        return RUN_ALL_TESTS();
+        return run_all_tests();
     }
 
     int run_suite(const std::string &suite_name)

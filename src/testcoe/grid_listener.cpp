@@ -16,6 +16,7 @@ namespace testcoe
         const std::string red = ansi_supported ? "\033[31m" : "";
         const std::string green = ansi_supported ? "\033[32m" : "";
         const std::string yellow = ansi_supported ? "\033[33m" : "";
+        const std::string cyan = ansi_supported ? "\033[36m" : "";
         const std::string bold = ansi_supported ? "\033[1m" : "";
     } // namespace color
 
@@ -24,10 +25,11 @@ namespace testcoe
         testcoe::terminal::clear();
         std::cout << color::bold << "Running " << m_total_tests << " tests... "
                   << "Completed: " << m_completed_tests << "/" << m_total_tests << " (P: " << m_passed_tests
-                  << ", F: " << m_failed_tests << ")" << color::reset << "\n";
+                  << ", F: " << m_failed_tests << ", S: " << m_skipped_tests << ")" << color::reset << "\n";
 
         std::cout << color::green << "P" << color::reset << " - Passed, " << color::red << "F" << color::reset
-                  << " - Failed, " << color::yellow << "R" << color::reset << " - Running, "
+                  << " - Failed, " << color::cyan << "S" << color::reset << " - Skipped, " << color::yellow << "R"
+                  << color::reset << " - Running, "
                   << ". - Not run yet\n\n";
 
         std::size_t max_name_length = 0;
@@ -49,7 +51,8 @@ namespace testcoe
             int completed_from_suite = 0;
             for (const auto &status : statuses)
             {
-                if (status == test_status::passed || status == test_status::failed) ++completed_from_suite;
+                if (status == test_status::passed || status == test_status::failed || status == test_status::skipped)
+                    ++completed_from_suite;
 
                 std::string color;
                 switch (status)
@@ -66,6 +69,9 @@ namespace testcoe
                     case test_status::failed:
                         color = color::red;
                         break;
+                    case test_status::skipped:
+                        color = color::cyan;
+                        break;
                     default:
                         break;
                 }
@@ -79,8 +85,8 @@ namespace testcoe
 
     grid_test_listener::grid_test_listener(testing::TestEventListener *listener)
         : m_original_listener(listener), m_interactive(terminal::is_interactive()), m_total_tests(0),
-          m_completed_tests(0), m_passed_tests(0), m_failed_tests(0), m_original_cout_buf(std::cout.rdbuf()),
-          m_original_cerr_buf(std::cerr.rdbuf())
+          m_completed_tests(0), m_passed_tests(0), m_failed_tests(0), m_skipped_tests(0),
+          m_original_cout_buf(std::cout.rdbuf()), m_original_cerr_buf(std::cerr.rdbuf())
     {
         if (!listener) throw std::invalid_argument("Null listener passed to grid_test_listener constructor");
 
@@ -152,6 +158,8 @@ namespace testcoe
         m_current_test = test_info.name();
         m_current_output.str("");
         m_current_output.clear();
+        m_current_skip_output.str("");
+        m_current_skip_output.clear();
 
         int test_index = m_current_test_index[m_current_test_suite];
         if (0 <= test_index && test_index < static_cast<int>(m_suite_test_status[m_current_test_suite].size()))
@@ -171,21 +179,35 @@ namespace testcoe
             m_current_output << test_part_result.file_name() << ": " << test_part_result.line_number() << ": Failure"
                              << std::endl
                              << test_part_result.summary() << std::endl;
+        else if (test_part_result.skipped())
+            m_current_skip_output << test_part_result.file_name() << ": " << test_part_result.line_number()
+                                  << ": Skipped" << std::endl
+                                  << test_part_result.message() << std::endl;
     }
 
     void grid_test_listener::OnTestEnd(const testing::TestInfo &test_info)
     {
         int test_index = m_current_test_index[m_current_test_suite]++;
 
-        m_suite_test_status[m_current_test_suite][test_index] =
-            (test_info.result()->Passed()) ? test_status::passed : test_status::failed;
-        if (test_info.result()->Passed())
-            ++m_passed_tests;
-        else
+        const testing::TestResult *result = test_info.result();
+        test_status status = test_status::passed;
+        // A test can fail an EXPECT_* and then skip itself. The failure wins, like in GoogleTest's exit code.
+        if (result->Failed())
         {
+            status = test_status::failed;
             ++m_failed_tests;
             m_failed_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + m_current_output.str());
         }
+        else if (result->Skipped())
+        {
+            status = test_status::skipped;
+            ++m_skipped_tests;
+            m_skipped_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + m_current_skip_output.str());
+        }
+        else
+            ++m_passed_tests;
+
+        m_suite_test_status[m_current_test_suite][test_index] = status;
 
         ++m_completed_tests;
 
@@ -232,7 +254,24 @@ namespace testcoe
                   << "Passed Tests: " << color::green << m_passed_tests << color::reset << std::endl
                   << "Failed Tests: " << (m_failed_tests > 0 ? color::red : color::green) << m_failed_tests
                   << color::reset << std::endl
+                  << "Skipped Tests: " << (m_skipped_tests > 0 ? color::cyan : color::green) << m_skipped_tests
+                  << color::reset << std::endl
                   << "Time Elapsed: " << time_elapsed.str() << std::endl;
+
+        if (m_skipped_tests > 0)
+        {
+            std::cout << std::endl
+                      << color::bold << color::cyan << "=========================================" << std::endl
+                      << "              Skipped Tests              " << std::endl
+                      << "=========================================" << color::reset << std::endl;
+
+            for (const auto &suite : m_skipped_test_output)
+            {
+                std::cout << color::bold << "Test Suite: " << suite.first << color::reset << std::endl;
+                for (const auto &test : suite.second)
+                    std::cout << "  " << test << std::endl;
+            }
+        }
 
         if (m_failed_tests > 0)
         {
@@ -251,6 +290,12 @@ namespace testcoe
             std::cout << std::endl
                       << color::bold << color::red << m_failed_tests << " TESTS FAILED. See details above."
                       << color::reset << std::endl;
+        }
+        else if (m_skipped_tests > 0)
+        {
+            std::cout << std::endl
+                      << color::bold << color::cyan << m_skipped_tests << (m_skipped_tests == 1 ? " TEST" : " TESTS")
+                      << " SKIPPED. ALL THE REST PASSED!" << color::reset << std::endl;
         }
         else
         {

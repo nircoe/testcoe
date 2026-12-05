@@ -16,6 +16,7 @@ namespace testcoe
         extern const std::string red;
         extern const std::string green;
         extern const std::string yellow;
+        extern const std::string cyan;
         extern const std::string bold;
     } // namespace color
 
@@ -25,7 +26,8 @@ namespace testcoe
         not_run = '.',
         running = 'R',
         passed = 'P',
-        failed = 'F'
+        failed = 'F',
+        skipped = 'S'
     };
 
     class grid_test_listener : public testing::TestEventListener
@@ -36,14 +38,17 @@ namespace testcoe
         std::map<std::string, std::vector<test_status>> m_suite_test_status;
         std::map<std::string, std::vector<std::string>> m_suite_test_names;
         std::map<std::string, std::vector<std::string>> m_failed_test_output;
+        std::map<std::string, std::vector<std::string>> m_skipped_test_output;
         std::map<std::string, int> m_current_test_index;
         std::string m_current_test_suite;
         std::string m_current_test;
         std::stringstream m_current_output;
+        std::stringstream m_current_skip_output;
         int m_total_tests;
         int m_completed_tests;
         int m_passed_tests;
         int m_failed_tests;
+        int m_skipped_tests;
         std::chrono::time_point<std::chrono::high_resolution_clock> m_start_time;
 
         std::streambuf *m_original_cout_buf;

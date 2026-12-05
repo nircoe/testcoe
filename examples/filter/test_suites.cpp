@@ -80,3 +80,13 @@ TEST(VectorSuite, Clear)
     v.clear();
     EXPECT_TRUE(v.empty());
 }
+
+//==============================================================================
+// SkipSuite (a test that skips itself)
+//==============================================================================
+
+TEST(SkipSuite, MissingDevice)
+{
+    std::cout << "Running SkipSuite.MissingDevice" << std::endl;
+    GTEST_SKIP() << "No device on this machine, skipping";
+}
