@@ -16,6 +16,7 @@ namespace testcoe
         extern const std::string red;
         extern const std::string green;
         extern const std::string yellow;
+        extern const std::string cyan;
         extern const std::string bold;
     } // namespace color
 
@@ -25,25 +26,30 @@ namespace testcoe
         not_run = '.',
         running = 'R',
         passed = 'P',
-        failed = 'F'
+        failed = 'F',
+        skipped = 'S'
     };
 
     class grid_test_listener : public testing::TestEventListener
     {
         testing::TestEventListener *m_original_listener;
         bool m_interactive; // true only on a real TTY, gates per-event grid redraws
+        bool m_skipped_as_failed;
 
         std::map<std::string, std::vector<test_status>> m_suite_test_status;
         std::map<std::string, std::vector<std::string>> m_suite_test_names;
         std::map<std::string, std::vector<std::string>> m_failed_test_output;
+        std::map<std::string, std::vector<std::string>> m_skipped_test_output;
         std::map<std::string, int> m_current_test_index;
         std::string m_current_test_suite;
         std::string m_current_test;
         std::stringstream m_current_output;
+        std::stringstream m_current_skip_output;
         int m_total_tests;
         int m_completed_tests;
         int m_passed_tests;
         int m_failed_tests;
+        int m_skipped_tests;
         std::chrono::time_point<std::chrono::high_resolution_clock> m_start_time;
 
         std::streambuf *m_original_cout_buf;
@@ -53,7 +59,7 @@ namespace testcoe
         void print_grid();
 
     public:
-        explicit grid_test_listener(testing::TestEventListener *listener);
+        grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed);
         ~grid_test_listener() override;
 
         void OnTestProgramStart(const testing::UnitTest &unit_test) override;
@@ -71,5 +77,5 @@ namespace testcoe
         void OnTestProgramEnd(const testing::UnitTest &unit_test) override;
     };
 
-    void install_grid_listener();
+    void install_grid_listener(bool skipped_as_failed);
 } // namespace testcoe

@@ -45,7 +45,7 @@ add_custom_target(run_filter_example_help
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-foreach(suite MathSuite StringSuite VectorSuite)
+foreach(suite MathSuite StringSuite VectorSuite SkipSuite)
     add_custom_target(run_filter_example_suite_${suite}
         COMMAND filter_example --suite=${suite}
         DEPENDS filter_example

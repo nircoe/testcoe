@@ -38,7 +38,8 @@ It consists of several modular components working together.
 - **Purpose**: Provides the public API for initialization and test execution
 - **Key Functions**:
   - `init()` - Initializes Google Test and installs custom listeners
-  - `run()` - Executes all tests
+  - `run()` - Executes all tests. Returns 1 if any test or a global environment skipped and
+    `TESTCOE_SKIPPED_AS_FAILED` is set (same for `run(filter)`, `run_suite()` and `run_test()`)
   - `run_suite()` - Executes specific test suite
   - `run_test()` - Executes specific test
 
@@ -50,7 +51,7 @@ It consists of several modular components working together.
   - Updates terminal display in real-time on interactive terminals
   - When output is piped or redirected (e.g. CI logs), redraws only once, in the final summary,
     to avoid duplicate frames
-  - Collects and displays failure information
+  - Collects failure output and skip messages, each shown in its own summary section
   - Shows execution time statistics
 
 ### SignalHandler
@@ -104,7 +105,10 @@ It consists of several modular components working together.
    - GridListener receives events:
      - `OnTestProgramStart` - Initialize grid display
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
-     - `OnTestEnd` - Mark test as passed/failed (redraws the grid only when output is interactive)
+     - `OnTestPartResult` - Record failure and skip messages
+     - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive). A test
+       that fails and then skips counts as failed. So does a test that Google Test skips because its suite or
+       global setup failed
      - `OnTestProgramEnd` - Show final summary
 
 3. **Crash Handling**:

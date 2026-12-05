@@ -11,12 +11,12 @@ Visual test progress and crash handling for Google Test.
 testcoe enhances Google Test with real-time grid visualization and crash reporting:
 
 ```
-Running 12 tests... Completed: 8/12 (P: 6, F: 2)
-P - Passed, F - Failed, R - Running, . - Not run yet
+Running 12 tests... Completed: 6/12 (P: 4, F: 1, S: 1)
+P - Passed, F - Failed, S - Skipped, R - Running, . - Not run yet
 
-MathTests    PPF.. (3/5)
-StringTests  PRPP. (4/5)
-VectorTests  ....  (0/2)
+MathTests    PSF.. (3/5)
+StringTests  PRPP. (3/5)
+VectorTests  ..    (0/2)
 ```
 
 When tests crash, you get detailed stack traces instead of silent failures.
@@ -58,6 +58,7 @@ Run your tests and see the enhanced output.
 - Grid visualization: real-time progress on interactive terminals. When output is piped or redirected
   (e.g. CI logs), a single summary is printed instead.
 - Crash handling: stack traces when tests crash
+- Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
 - Test filtering: run specific tests or suites
 - Zero config: works out of the box with Google Test
@@ -103,6 +104,21 @@ testcoe::run_suite("MathTests");
 // Run specific test
 testcoe::run_test("MathTests", "Addition");
 ```
+
+## Skipped Tests
+
+Tests that call `GTEST_SKIP()` show as `S` in the grid and get their own section in the final summary, with the skip
+message. Skips don't change the exit code, same as plain Google Test.
+
+To make skips fail the run (e.g. on a CI machine that should have every device), set `TESTCOE_SKIPPED_AS_FAILED`:
+
+```bash
+TESTCOE_SKIPPED_AS_FAILED=1 ./your_tests
+```
+
+Any value other than empty or `0` turns it on. A `GTEST_SKIP()` in a global environment counts too.
+
+A test that Google Test skips because its suite setup failed shows as failed, not skipped.
 
 ## Documentation
 
