@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+bool g_fail_suite_setup = false;
+
 //==============================================================================
 // MathSuite (basic math operations)
 //==============================================================================
@@ -89,4 +91,23 @@ TEST(SkipSuite, MissingDevice)
 {
     std::cout << "Running SkipSuite.MissingDevice" << std::endl;
     GTEST_SKIP() << "No device on this machine, skipping";
+}
+
+//==============================================================================
+// SetupSuite (a suite with SetUpTestSuite(), fails it with --fail-suite-setup)
+//==============================================================================
+
+class SetupSuite : public ::testing::Test
+{
+protected:
+    static void SetUpTestSuite()
+    {
+        if (g_fail_suite_setup) FAIL() << "Suite setup failed";
+    }
+};
+
+TEST_F(SetupSuite, NeedsSetup)
+{
+    std::cout << "Running SetupSuite.NeedsSetup" << std::endl;
+    EXPECT_TRUE(true);
 }

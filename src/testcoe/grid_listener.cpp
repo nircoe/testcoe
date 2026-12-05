@@ -83,10 +83,11 @@ namespace testcoe
         }
     }
 
-    grid_test_listener::grid_test_listener(testing::TestEventListener *listener)
-        : m_original_listener(listener), m_interactive(terminal::is_interactive()), m_total_tests(0),
-          m_completed_tests(0), m_passed_tests(0), m_failed_tests(0), m_skipped_tests(0),
-          m_original_cout_buf(std::cout.rdbuf()), m_original_cerr_buf(std::cerr.rdbuf())
+    grid_test_listener::grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed)
+        : m_original_listener(listener), m_interactive(terminal::is_interactive()),
+          m_skipped_as_failed(skipped_as_failed), m_total_tests(0), m_completed_tests(0), m_passed_tests(0),
+          m_failed_tests(0), m_skipped_tests(0), m_original_cout_buf(std::cout.rdbuf()),
+          m_original_cerr_buf(std::cerr.rdbuf())
     {
         if (!listener) throw std::invalid_argument("Null listener passed to grid_test_listener constructor");
 
@@ -190,13 +191,19 @@ namespace testcoe
         int test_index = m_current_test_index[m_current_test_suite]++;
 
         const testing::TestResult *result = test_info.result();
+        const testing::UnitTest *unit_test = testing::UnitTest::GetInstance();
+        // GoogleTest skips every test of a suite whose SetUpTestSuite() failed, and every test when a global
+        // environment SetUp() failed fatally. Those are failures, not skips.
+        const bool setup_failed = result->Skipped() && (unit_test->ad_hoc_test_result().Failed() ||
+                                                        unit_test->current_test_suite()->ad_hoc_test_result().Failed());
         test_status status = test_status::passed;
         // A test can fail an EXPECT_* and then skip itself. The failure wins, like in GoogleTest's exit code.
-        if (result->Failed())
+        if (result->Failed() || setup_failed)
         {
             status = test_status::failed;
             ++m_failed_tests;
-            m_failed_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + m_current_output.str());
+            const std::string output = result->Failed() ? m_current_output.str() : "Not run, test setup failed\n";
+            m_failed_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + output);
         }
         else if (result->Skipped())
         {
@@ -227,7 +234,25 @@ namespace testcoe
 
     void grid_test_listener::OnTestIterationEnd(const testing::UnitTest &, int) { }
 
-    void grid_test_listener::OnTestProgramEnd(const testing::UnitTest &)
+    // Title is 13 characters wide to stay centered in the banner
+    static void print_section(const std::string &title_color,
+                              const std::string &title,
+                              const std::map<std::string, std::vector<std::string>> &outputs)
+    {
+        std::cout << std::endl
+                  << color::bold << title_color << "=========================================" << std::endl
+                  << "              " << title << "              " << std::endl
+                  << "=========================================" << color::reset << std::endl;
+
+        for (const auto &suite : outputs)
+        {
+            std::cout << color::bold << "Test Suite: " << suite.first << color::reset << std::endl;
+            for (const auto &test : suite.second)
+                std::cout << "  " << test << std::endl;
+        }
+    }
+
+    void grid_test_listener::OnTestProgramEnd(const testing::UnitTest &unit_test)
     {
         std::cout.rdbuf(m_original_cout_buf);
         std::cerr.rdbuf(m_original_cerr_buf);
@@ -258,37 +283,20 @@ namespace testcoe
                   << color::reset << std::endl
                   << "Time Elapsed: " << time_elapsed.str() << std::endl;
 
-        if (m_skipped_tests > 0)
-        {
-            std::cout << std::endl
-                      << color::bold << color::cyan << "=========================================" << std::endl
-                      << "              Skipped Tests              " << std::endl
-                      << "=========================================" << color::reset << std::endl;
-
-            for (const auto &suite : m_skipped_test_output)
-            {
-                std::cout << color::bold << "Test Suite: " << suite.first << color::reset << std::endl;
-                for (const auto &test : suite.second)
-                    std::cout << "  " << test << std::endl;
-            }
-        }
+        if (m_skipped_tests > 0) print_section(color::cyan, "Skipped Tests", m_skipped_test_output);
 
         if (m_failed_tests > 0)
         {
-            std::cout << std::endl
-                      << color::bold << color::red << "=========================================" << std::endl
-                      << "              Failed  Tests              " << std::endl
-                      << "=========================================" << color::reset << std::endl;
-
-            for (const auto &suite : m_failed_test_output)
-            {
-                std::cout << color::bold << "Test Suite: " << suite.first << color::reset << std::endl;
-                for (const auto &test : suite.second)
-                    std::cout << "  " << test << std::endl;
-            }
+            print_section(color::red, "Failed  Tests", m_failed_test_output);
 
             std::cout << std::endl
                       << color::bold << color::red << m_failed_tests << " TESTS FAILED. See details above."
+                      << color::reset << std::endl;
+        }
+        else if (m_skipped_as_failed && (m_skipped_tests > 0 || unit_test.ad_hoc_test_result().Skipped()))
+        {
+            std::cout << std::endl
+                      << color::bold << color::red << "TESTS SKIPPED AND TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED."
                       << color::reset << std::endl;
         }
         else if (m_skipped_tests > 0)
@@ -303,11 +311,11 @@ namespace testcoe
         }
     }
 
-    void install_grid_listener()
+    void install_grid_listener(bool skipped_as_failed)
     {
         auto &listeners = ::testing::UnitTest::GetInstance()->listeners();
         auto default_listener = listeners.Release(listeners.default_result_printer());
 
-        listeners.Append(new grid_test_listener(default_listener));
+        listeners.Append(new grid_test_listener(default_listener, skipped_as_failed));
     }
 } // namespace testcoe

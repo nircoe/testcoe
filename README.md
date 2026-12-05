@@ -116,7 +116,9 @@ To make skips fail the run (e.g. on a CI machine that should have every device),
 TESTCOE_SKIPPED_AS_FAILED=1 ./your_tests
 ```
 
-Any value other than empty or `0` turns it on.
+Any value other than empty or `0` turns it on. A `GTEST_SKIP()` in a global environment counts too.
+
+A test that Google Test skips because its suite setup failed shows as failed, not skipped.
 
 ## Documentation
 

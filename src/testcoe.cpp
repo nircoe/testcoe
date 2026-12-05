@@ -7,6 +7,25 @@
 namespace testcoe
 {
     static bool s_initialized = false;
+    static bool s_skipped_as_failed = false;
+
+    static bool read_skipped_as_failed()
+    {
+#ifdef _MSC_VER
+        // MSVC flags std::getenv as unsafe (C4996), an error under /WX. MinGW may lack _dupenv_s.
+        char *value = nullptr;
+        std::size_t length = 0;
+        if (_dupenv_s(&value, &length, "TESTCOE_SKIPPED_AS_FAILED") != 0 || !value) return false;
+        std::string flag = value;
+        std::free(value);
+#else
+        const char *value = std::getenv("TESTCOE_SKIPPED_AS_FAILED");
+        if (!value) return false;
+        std::string flag = value;
+#endif
+        // "0" counts as off, so CI can turn it off without unsetting it
+        return !flag.empty() && flag != "0";
+    }
 
     static void init_helper()
     {
@@ -16,7 +35,8 @@ namespace testcoe
             return;
         }
 
-        install_grid_listener();
+        s_skipped_as_failed = read_skipped_as_failed();
+        install_grid_listener(s_skipped_as_failed);
         install_signal_handlers();
 
         s_initialized = true;
@@ -42,29 +62,14 @@ namespace testcoe
         init_helper();
     }
 
-    static bool skipped_as_failed()
-    {
-#ifdef _MSC_VER
-        // MSVC flags std::getenv as unsafe (C4996), an error under /WX. MinGW may lack _dupenv_s.
-        char *value = nullptr;
-        std::size_t length = 0;
-        if (_dupenv_s(&value, &length, "TESTCOE_SKIPPED_AS_FAILED") != 0 || !value) return false;
-        std::string flag = value;
-        std::free(value);
-#else
-        const char *value = std::getenv("TESTCOE_SKIPPED_AS_FAILED");
-        if (!value) return false;
-        std::string flag = value;
-#endif
-        // "0" counts as off, so CI can turn it off without unsetting it
-        return !flag.empty() && flag != "0";
-    }
-
     static int run_all_tests()
     {
         int result = RUN_ALL_TESTS();
-        if (result == 0 && ::testing::UnitTest::GetInstance()->skipped_test_count() > 0 && skipped_as_failed())
-            return 1;
+        if (result != 0 || !s_skipped_as_failed) return result;
+
+        // A GTEST_SKIP() in a global environment runs no test, so skipped_test_count() stays 0
+        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
+        if (unit_test->skipped_test_count() > 0 || unit_test->ad_hoc_test_result().Skipped()) return 1;
 
         return result;
     }

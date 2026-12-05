@@ -1,7 +1,16 @@
 #include <testcoe.hpp>
+#include <gtest/gtest.h>
 #include <cstddef>
 #include <iostream>
 #include <string>
+
+extern bool g_fail_suite_setup;
+
+class skip_environment : public ::testing::Environment
+{
+public:
+    void SetUp() override { GTEST_SKIP() << "No device on this machine, skipping all tests"; }
+};
 
 void print_help()
 {
@@ -11,6 +20,8 @@ void print_help()
     std::cout << "  --all            Run all tests (default)" << std::endl;
     std::cout << "  --suite=NAME     Run only the specified test suite" << std::endl;
     std::cout << "  --test=SUITE.TEST Run only the specified test" << std::endl;
+    std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
+    std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
     std::cout << std::endl;
 }
 
@@ -39,6 +50,10 @@ int main(int argc, char **argv)
             show_help = true;
         else if (arg == "--all")
             run_all = true;
+        else if (arg == "--fail-suite-setup")
+            g_fail_suite_setup = true;
+        else if (arg == "--skip-global-setup")
+            ::testing::AddGlobalTestEnvironment(new skip_environment());
         else if (arg.substr(0, 8) == "--suite=")
         {
             run_all = false;

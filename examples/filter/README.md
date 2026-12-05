@@ -40,6 +40,18 @@ TESTCOE_SKIPPED_AS_FAILED=1 ./examples/filter/filter_example --suite=SkipSuite
 ```
 Exits non-zero because `SkipSuite.MissingDevice` skips itself. Without the variable it exits 0.
 
+### Skip every test from a global environment:
+```bash
+TESTCOE_SKIPPED_AS_FAILED=1 ./examples/filter/filter_example --skip-global-setup
+```
+No test runs. Exits non-zero with the variable set, 0 without it.
+
+### Fail a suite setup:
+```bash
+./examples/filter/filter_example --fail-suite-setup --suite=SetupSuite
+```
+`SetupSuite`'s `SetUpTestSuite()` fails, so its test shows as failed, not skipped.
+
 ### Show help message:
 ```bash
 ./examples/filter/filter_example --help
@@ -47,7 +59,7 @@ Exits non-zero because `SkipSuite.MissingDevice` skips itself. Without the varia
 
 ## Test Suites Available
 
-The example contains four test suites:
+The example contains five test suites:
 
 1. **MathSuite** - Basic mathematical operations:
    - Addition
@@ -67,6 +79,9 @@ The example contains four test suites:
 
 4. **SkipSuite** - A test that skips itself with `GTEST_SKIP()`:
    - MissingDevice
+
+5. **SetupSuite** - A suite with a `SetUpTestSuite()` that fails with `--fail-suite-setup`:
+   - NeedsSetup
 
 ## Key Points
 

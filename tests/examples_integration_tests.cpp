@@ -318,12 +318,60 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedFlag)
         << "The flag should not change the skipped display. Output: " << skip_output;
     EXPECT_TRUE(skip_output.find("Failed Tests: 0") != std::string::npos)
         << "The flag should not count the skip as failed. Output: " << skip_output;
+    EXPECT_TRUE(skip_output.find("TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED.") != std::string::npos)
+        << "The verdict should say the run failed. Output: " << skip_output;
+    EXPECT_TRUE(skip_output.find("ALL THE REST PASSED!") == std::string::npos)
+        << "The verdict should not say the run passed. Output: " << skip_output;
 
     std::string math_output = strip_ansi(run_command(executable + " --suite=MathSuite", &exit_code));
 
     EXPECT_EQ(exit_code, 0) << "TESTCOE_SKIPPED_AS_FAILED should not fail a run without skips. Output: " << math_output;
     EXPECT_TRUE(math_output.find("ALL TESTS PASSED!") != std::string::npos)
         << "Missing passed verdict line. Output: " << math_output;
+}
+
+TEST_F(ExampleTests, FilterExampleSuiteSetupFailureIsFailed)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string pass_output = strip_ansi(run_command(executable + " --suite=SetupSuite", &exit_code));
+    EXPECT_EQ(exit_code, 0) << "SetupSuite should pass without --fail-suite-setup. Output: " << pass_output;
+
+    std::string output = strip_ansi(run_command(executable + " --fail-suite-setup --suite=SetupSuite", &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "A failed SetUpTestSuite() should fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Failed Tests: 1") != std::string::npos)
+        << "A test skipped by a failed suite setup should count as failed. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 0") != std::string::npos)
+        << "A test skipped by a failed suite setup should not count as skipped. Output: " << output;
+    EXPECT_TRUE(output.find("Not run, test setup failed") != std::string::npos)
+        << "Missing setup failure note in the failed section. Output: " << output;
+    EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleGlobalSkip)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    int exit_code = -1;
+    {
+        scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+        std::string output = strip_ansi(run_command(executable + " --skip-global-setup --suite=MathSuite", &exit_code));
+        EXPECT_EQ(exit_code, 0) << "A global skip alone should not fail the run. Output: " << output;
+    }
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "1");
+    std::string output = strip_ansi(run_command(executable + " --skip-global-setup --suite=MathSuite", &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "TESTCOE_SKIPPED_AS_FAILED should fail a run skipped by a global environment. Output: "
+                            << output;
+    EXPECT_TRUE(output.find("TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED.") != std::string::npos)
+        << "The verdict should say the run failed. Output: " << output;
 }
 
 TEST_F(ExampleTests, CrashExampleRuns)
