@@ -11,12 +11,12 @@ if(NOT TARGET testcoe)
     FetchContent_Declare(
         testcoe
         GIT_REPOSITORY https://github.com/nircoe/testcoe.git
-        GIT_TAG v0.2.0
+        GIT_TAG v0.3.0
         GIT_SHALLOW TRUE
     )
 
-    set(TESTCOE_BUILD_EXAMPLES ON CACHE BOOL "Disable testcoe examples" FORCE)
-    set(TESTCOE_BUILD_TESTS ON CACHE BOOL "Disable testcoe tests" FORCE)
+    set(TESTCOE_BUILD_EXAMPLES OFF CACHE BOOL "Disable testcoe examples" FORCE)
+    set(TESTCOE_BUILD_TESTS OFF CACHE BOOL "Disable testcoe tests" FORCE)
 
     FetchContent_MakeAvailable(testcoe)
 endif()

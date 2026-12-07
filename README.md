@@ -8,7 +8,7 @@ Visual test progress and crash handling for Google Test.
 
 ## What is testcoe?
 
-testcoe enhances Google Test with real-time grid visualization and crash reporting:
+testcoe adds a real-time test grid and crash reports to Google Test:
 
 ```
 Running 12 tests... Completed: 6/12 (P: 4, F: 1, S: 1)
@@ -19,10 +19,7 @@ StringTests  PRPP. (3/5)
 VectorTests  ..    (0/2)
 ```
 
-When tests crash, you get detailed stack traces instead of silent failures.
-
-## Dependencies
-- [**Google Test**](https://github.com/google/googletest) (v1.16.0) - Test framework
+When a test crashes, you get a stack trace instead of a silent failure.
 
 ## Quick Start
 
@@ -33,7 +30,7 @@ include(FetchContent)
 FetchContent_Declare(
     testcoe
     GIT_REPOSITORY https://github.com/nircoe/testcoe.git
-    GIT_TAG v0.2.0
+    GIT_TAG v0.3.0
 )
 FetchContent_MakeAvailable(testcoe)
 
@@ -51,7 +48,7 @@ int main(int argc, char** argv) {
 }
 ```
 
-Run your tests and see the enhanced output.
+Run your tests to see the grid.
 
 ## Features
 
@@ -61,7 +58,7 @@ Run your tests and see the enhanced output.
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
 - Test filtering: run specific tests or suites
-- Zero config: works out of the box with Google Test
+- No configuration needed
 
 ## Examples
 
@@ -74,7 +71,7 @@ See the [examples/](examples/) directory for demonstrations:
 
 - C++23 or later. Linking `testcoe` raises your target to C++23 if it is set lower.
 - CMake 3.22+
-- Google Test (automatically included)
+- [Google Test](https://github.com/google/googletest) v1.16.0 (fetched automatically)
 - Stack traces use `std::stacktrace` where the toolchain supports it (GCC 13+, MSVC), or
   `<execinfo.h>` otherwise (macOS).
 - File:line and source snippets in crash reports need the `std::stacktrace` backend. The fallback

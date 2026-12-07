@@ -2,14 +2,15 @@
 
 ## Version History
 
-### v0.2.0 - std::stacktrace
-- Replace backward-cpp with `std::stacktrace`, falling back to `<execinfo.h>` where it is unavailable
-- Stack trace backend picked at configure time (`TESTCOE_STACKTRACE_BACKEND` to override)
-- Source snippets around crash trace frames
-- Crash traces start at the faulting frame
-- Require C++23
-- Fix the signal handler breaking GoogleTest death tests on Windows
-- Fix duplicated test output
+### [v0.3.0 - Skipped Tests](https://github.com/nircoe/testcoe/releases/tag/v0.3.0)
+- Skipped tests get their own status, grid letter and summary section instead of showing as failed
+- `TESTCOE_SKIPPED_AS_FAILED` env var to fail the run on any skip
+- Linking `testcoe` raises your target to C++23
+- Breaking: names are now snake_case (e.g. `isInitialized()` is now `is_initialized()`)
+- Require CMake 3.22
+- Fix standalone example builds failing on duplicate targets
+
+### [v0.2.0 - std::stacktrace](https://github.com/nircoe/testcoe/releases/tag/v0.2.0)
 
 ### [v0.1.2 - MSVC Cache Compatibility](https://github.com/nircoe/testcoe/releases/tag/v0.1.2)
 
@@ -26,7 +27,7 @@
 ## Feature Requests
 
 Have an idea for testcoe? Please open an issue on GitHub with the "enhancement" label.
-And of course, feel free to reach out at nircoe@gmail.com
+Or email games@nircoe.com
 
 ## Versioning
 

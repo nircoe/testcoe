@@ -19,42 +19,45 @@ cmake --build .
 
 ## How to Run
 
+Run these from the `build` folder above. In a repo root build the binary is
+`./examples/filter/filter_example`.
+
 ### Run all tests:
 ```bash
-./examples/filter/filter_example --all
+./filter_example --all
 ```
 
 ### Run a specific test suite:
 ```bash
-./examples/filter/filter_example --suite=MathSuite
+./filter_example --suite=MathSuite
 ```
 
 ### Run a specific test:
 ```bash
-./examples/filter/filter_example --test=StringSuite.Length
+./filter_example --test=StringSuite.Length
 ```
 
 ### Make skips fail the run:
 ```bash
-TESTCOE_SKIPPED_AS_FAILED=1 ./examples/filter/filter_example --suite=SkipSuite
+TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --suite=SkipSuite
 ```
 Exits non-zero because `SkipSuite.MissingDevice` skips itself. Without the variable it exits 0.
 
 ### Skip every test from a global environment:
 ```bash
-TESTCOE_SKIPPED_AS_FAILED=1 ./examples/filter/filter_example --skip-global-setup
+TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --skip-global-setup
 ```
 No test runs. Exits non-zero with the variable set, 0 without it.
 
 ### Fail a suite setup:
 ```bash
-./examples/filter/filter_example --fail-suite-setup --suite=SetupSuite
+./filter_example --fail-suite-setup --suite=SetupSuite
 ```
 `SetupSuite`'s `SetUpTestSuite()` fails, so its test shows as failed, not skipped.
 
 ### Show help message:
 ```bash
-./examples/filter/filter_example --help
+./filter_example --help
 ```
 
 ## Test Suites Available
@@ -85,11 +88,9 @@ The example contains five test suites:
 
 ## Key Points
 
-1. testcoe provides a simple API for running specific tests:
+1. testcoe can run specific tests:
    - `testcoe::run()` - Run all tests
    - `testcoe::run_suite("SuiteName")` - Run a specific test suite
    - `testcoe::run_test("SuiteName", "TestName")` - Run a specific test
 
 2. This example demonstrates how to build a command-line interface around these methods
-
-3. The grid visualization adapts to show only the tests that are being run
