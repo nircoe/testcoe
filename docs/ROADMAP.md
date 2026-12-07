@@ -27,7 +27,7 @@
 ## Feature Requests
 
 Have an idea for testcoe? Please open an issue on GitHub with the "enhancement" label.
-And of course, feel free to reach out at nircoe@gmail.com
+Or email games@nircoe.com
 
 ## Versioning
 

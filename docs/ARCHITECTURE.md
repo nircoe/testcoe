@@ -2,8 +2,7 @@
 
 ## Overview
 
-testcoe enhances Google Test by intercepting test events and providing visual feedback.
-It consists of several modular components working together.
+testcoe hooks Google Test's events to draw a test grid, and reports crashes with a stack trace.
 
 ## Component Architecture
 
@@ -56,12 +55,13 @@ It consists of several modular components working together.
 
 ### SignalHandler
 - **File**: `src/testcoe/signal_handler.cpp`, `include/testcoe/signal_handler.hpp`
-- **Purpose**: Catches crashes and provides detailed stack traces
+- **Purpose**: Catches crashes and prints a stack trace
 - **Platform Support**:
   - **Unix/Linux/macOS**: `sigaction` handlers (SIGSEGV, SIGABRT, etc.) that read the faulting PC from `ucontext`
-  - **Windows**: all six signals go through `signal()`, which also covers `raise()`. On MSVC the fault address for
-    SIGSEGV/SIGFPE/SIGILL comes from the CRT exception pointers. On MinGW hardware faults go through the SEH filter
-    (`windows_exception_handler`), which reads the address from the exception record
+  - **Windows**: `signal()` handlers, which also cover `raise()`. MSVC registers all six signals this way, and the
+    fault address for SIGSEGV/SIGFPE/SIGILL comes from the CRT exception pointers. MinGW registers only SIGABRT,
+    SIGTERM and SIGINT. Its hardware faults go through the SEH filter (`windows_exception_handler`), which reads the
+    address from the exception record
 - Trace capture and printing is done by the internal stack_trace module (backend picked at
   configure time, see Stack traces below).
 
@@ -133,7 +133,7 @@ It consists of several modular components working together.
 
 ## Key Design Decisions
 
-1. **Event Listener Pattern**: Uses Google Test's event listener interface for non-invasive integration
-2. **Stream Redirection**: Temporarily redirects stdout/stderr during test execution to control output
-3. **Cross-platform Abstraction**: Platform-specific code isolated in dedicated sections
-4. **Static library**: Link the `testcoe` target and include `<testcoe.hpp>`
+1. Event listener: uses Google Test's event listener interface, so tests need no changes
+2. Stream redirection: temporarily redirects stdout/stderr during test execution to control output
+3. Cross-platform: platform-specific code isolated in dedicated sections
+4. Static library: link the `testcoe` target and include `<testcoe.hpp>`

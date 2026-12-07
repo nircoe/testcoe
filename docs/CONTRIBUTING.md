@@ -39,7 +39,7 @@ testcoe/
 ├── .clang-format         # Formatting rules
 ├── cmake/                # CMake helpers
 ├── docs/                 # Architecture, contributing and roadmap
-├── include/testcoe/      # Public headers
+├── include/              # Public headers
 ├── src/                  # Implementation files
 ├── examples/             # Example programs
 ├── tests/                # Integration tests (they run the example binaries)
@@ -94,6 +94,6 @@ When adding features:
 
 ## Questions?
 
-Feel free to reach out at nircoe@gmail.com
+Email games@nircoe.com
 
 Open an issue on GitHub for bug reports, feature requests or questions.

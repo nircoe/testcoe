@@ -1,7 +1,6 @@
 # testcoe Crash Handling Example
 
-This example demonstrates testcoe's crash handling capabilities, showing how it detects crashes and provides
-detailed stack traces.
+Shows how testcoe catches crashes and prints a stack trace.
 
 ## Files
 
@@ -20,10 +19,13 @@ cmake --build .
 
 ## How to Run
 
+Run these from the `build` folder above. In a repo root build the binary is
+`./examples/crash/crash_example`.
+
 By default only the non-crashing `BasicTests` run. The `CrashTests` suite is excluded:
 
 ```bash
-./examples/crash/crash_example
+./crash_example
 ```
 
 To run crash tests, pass one of these flags as the first argument. `--gtest_filter` has no effect here,
@@ -37,7 +39,7 @@ because `main.cpp` always runs with its own filter.
 
 ```bash
 # Run only the segmentation fault test
-./examples/crash/crash_example --run-segfault
+./crash_example --run-segfault
 ```
 
 The process ends at the first crash, so `--run-crash-suite` stops at `SegmentationFault`.
@@ -54,12 +56,12 @@ The targets are `run_crash_example_SegmentationFault`, `run_crash_example_Divide
 
 ## Available Crash Tests
 
-- `SegmentationFault` - Demonstrates handling of null pointer dereference
-- `DivideByZero` - Demonstrates handling of division by zero
-- `Abort` - Demonstrates handling of program abort
-- `StackOverflow` - Demonstrates handling of stack overflow
-- `OutOfBounds` - Demonstrates handling of out-of-bounds access
-- `StreamRedirection` - Demonstrates handling of crashes with redirected streams
+- `SegmentationFault` - null pointer dereference
+- `DivideByZero` - division by zero
+- `Abort` - program abort
+- `StackOverflow` - stack overflow
+- `OutOfBounds` - out-of-bounds access
+- `StreamRedirection` - crashes with redirected streams
 - `AbortDeathTest` - Regression test for gtest's `EXPECT_DEATH` under testcoe (never skipped, only runs with
   `--run-death-test`)
 
@@ -71,7 +73,7 @@ Unlike the crash tests above, `AbortDeathTest` doesn't crash the whole binary. I
 `EXPECT_DEATH` to assert a child process aborts as expected, and must pass cleanly:
 
 ```bash
-./examples/crash/crash_example --run-death-test
+./crash_example --run-death-test
 ```
 
 Guards against a signal-handler/death-test collision on Windows: testcoe must not intercept the
@@ -85,12 +87,8 @@ To run `StackOverflow`, `OutOfBounds` or `StreamRedirection`:
 
 ## Key Points
 
-1. testcoe catches and reports various types of crashes
-2. When a crash occurs, testcoe:
-   - Displays the type of signal that occurred
-   - Shows a detailed stack trace
-   - Provides helpful debugging information
-3. testcoe restores output streams even when a crash occurs with redirected streams
-4. Trace detail depends on the platform backend:
+1. When a crash occurs, testcoe shows the signal type and a stack trace
+2. testcoe restores output streams even when a crash occurs with redirected streams
+3. Trace detail depends on the platform backend:
    - File:line and source snippets with the std::stacktrace backend
    - Function names and addresses with the fallback (macOS)

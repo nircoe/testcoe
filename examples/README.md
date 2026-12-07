@@ -8,9 +8,11 @@ Examples demonstrating testcoe usage:
 
 ## Quick Start
 
+From the repo root:
+
 ```bash
 mkdir build && cd build
-cmake .. && cmake --build .
+cmake -DTESTCOE_BUILD_EXAMPLES=ON .. && cmake --build .
 
 # Run examples
 ./examples/basic/basic_example
