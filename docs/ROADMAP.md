@@ -8,6 +8,7 @@
 - Linking `testcoe` raises your target to C++23
 - Breaking: names are now snake_case (e.g. `isInitialized()` is now `is_initialized()`)
 - Require CMake 3.22
+- Fix standalone example builds failing on duplicate targets
 
 ### [v0.2.0 - std::stacktrace](https://github.com/nircoe/testcoe/releases/tag/v0.2.0)
 
