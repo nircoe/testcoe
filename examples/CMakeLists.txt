@@ -11,7 +11,7 @@ if(NOT TARGET testcoe)
     FetchContent_Declare(
         testcoe
         GIT_REPOSITORY https://github.com/nircoe/testcoe.git
-        GIT_TAG v0.2.0
+        GIT_TAG v0.3.0
         GIT_SHALLOW TRUE
     )
 
