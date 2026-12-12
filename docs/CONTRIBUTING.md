@@ -51,7 +51,7 @@ testcoe/
 All pull requests are automatically tested on:
 
 - **Windows**: MSVC and MinGW
-- **Linux**: GCC and Clang
+- **Linux**: GCC and Clang (Clang builds with libc++)
 - **macOS**: Apple Clang
 
 ### CI Pipeline Details
@@ -73,6 +73,8 @@ The CI runs the following checks:
 - The stack trace backend is chosen at configure time (look for `[testcoe] Stack trace backend:`
   in CMake output). Override via `set(TESTCOE_STACKTRACE_BACKEND "execinfo" CACHE STRING "")`
   before fetching, or `-DTESTCOE_STACKTRACE_BACKEND=...` standalone.
+- Each CI job pins its backend this way (`std` on GCC, MinGW and MSVC, `execinfo` on Linux Clang and macOS), so a
+  failed probe fails the configure step instead of falling back. When you add a CI job, set its backend too.
 
 ### Pull Request Process
 
