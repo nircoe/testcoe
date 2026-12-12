@@ -73,7 +73,7 @@ See the [examples/](examples/) directory for demonstrations:
 - CMake 3.22+
 - [Google Test](https://github.com/google/googletest) v1.16.0 (fetched automatically)
 - Stack traces use `std::stacktrace` where the toolchain supports it (GCC 13+, MSVC), or
-  `<execinfo.h>` otherwise (macOS).
+  `<execinfo.h>` otherwise (macOS, Clang with libc++).
 - File:line and source snippets in crash reports need the `std::stacktrace` backend. The fallback
   shows function names and addresses.
 

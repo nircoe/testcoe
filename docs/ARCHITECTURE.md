@@ -79,7 +79,7 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
 | Backend | Chosen when | Output |
 |---------|-------------|--------|
 | `std` | GCC 13+, MSVC, anything where `std::stacktrace` links | function, file:line, and a source snippet (+-2 lines around the crash line) on the first frame with a readable source file |
-| `execinfo` | the std probe fails, but a `backtrace` + `dladdr` link probe passes (non-Windows, e.g. macOS where Apple libc++ has no `<stacktrace>`) | addresses, object, function names via `dladdr`. No file:line or snippets |
+| `execinfo` | the std probe fails, but a `backtrace` + `dladdr` link probe passes (non-Windows, e.g. macOS or Linux Clang with libc++, which have no `<stacktrace>`) | addresses, object, function names via `dladdr`. No file:line or snippets |
 | `none` | both probes fail | on Windows, addresses and module via `CaptureStackBackTrace`. On other platforms, just "stack trace unavailable" |
 
 ### TerminalUtils
@@ -128,7 +128,7 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
 - **Windows**: DbgEng (auto-linked by the MSVC STL) for the std backend, kernel32 only for the
   none backend.
 - **Linux**: libstdc++ backtrace library (`stdc++exp` or `stdc++_libbacktrace`, found by the
-  probe) or `<execinfo.h>` fallback, plus POSIX signal handling.
+  probe) or `<execinfo.h>` fallback (Clang with libc++), plus POSIX signal handling.
 - **macOS**: `<execinfo.h>` plus POSIX signal handling.
 
 ## Key Design Decisions
