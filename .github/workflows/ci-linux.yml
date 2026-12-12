@@ -22,15 +22,25 @@ jobs:
                       compiler: gcc
                       cmake-generator: 'Ninja'
                       cmake-options: '-DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_BUILD_TYPE=Release'
+                      stacktrace-backend: std
 
+                    # Builds with libc++ to match the projects that use testcoe
                     - name: "Linux Clang"
                       compiler: clang
                       cmake-generator: 'Ninja'
-                      cmake-options: '-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release'
+                      cmake-options: '-DCMAKE_C_COMPILER=clang-22 -DCMAKE_CXX_COMPILER=clang++-22 -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++'
+                      stacktrace-backend: execinfo
 
         steps:
         - name: Checkout repository
           uses: actions/checkout@v7
+
+        - name: Install libc++
+          if: matrix.compiler == 'clang'
+          run: |
+            sudo apt-get update
+            sudo apt-get install -y libc++-22-dev libc++abi-22-dev
+          shell: bash
 
         - name: Setup ccache
           uses: hendrikmuhs/ccache-action@v1.2
@@ -42,7 +52,8 @@ jobs:
         - name: Configure CMake
           run: |
             cmake -B build -G "${{ matrix.cmake-generator }}" ${{ matrix.cmake-options }} \
-                ${{ env.CACHE_CMAKE_OPTIONS }} -DTESTCOE_BUILD_EXAMPLES=ON -DTESTCOE_BUILD_TESTS=ON
+                ${{ env.CACHE_CMAKE_OPTIONS }} -DTESTCOE_BUILD_EXAMPLES=ON -DTESTCOE_BUILD_TESTS=ON \
+                -DTESTCOE_STACKTRACE_BACKEND=${{ matrix.stacktrace-backend }}
           shell: bash
 
         - name: Build
