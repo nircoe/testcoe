@@ -2,7 +2,9 @@
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <cstdlib>
+#include <iostream>
 #include <stdexcept>
+#include <string>
 
 namespace testcoe
 {
@@ -65,10 +67,22 @@ namespace testcoe
     static int run_all_tests()
     {
         int result = RUN_ALL_TESTS();
+        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
+
+        // gtest returns 0 when nothing is selected, so a stale suite or test name would stay green
+        if (result == 0 && unit_test->test_to_run_count() == 0)
+        {
+            const std::string &filter = ::testing::GTEST_FLAG(filter);
+            if (filter == "*")
+                std::cerr << "No tests to run (none registered, or all disabled)" << std::endl;
+            else
+                std::cerr << "No tests match the filter \"" << filter << "\"" << std::endl;
+            return 1;
+        }
+
         if (result != 0 || !s_skipped_as_failed) return result;
 
         // A GTEST_SKIP() in a global environment runs no test, so skipped_test_count() stays 0
-        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
         if (unit_test->skipped_test_count() > 0 || unit_test->ad_hoc_test_result().Skipped()) return 1;
 
         return result;

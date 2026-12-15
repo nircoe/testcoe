@@ -374,6 +374,60 @@ TEST_F(ExampleTests, FilterExampleGlobalSkip)
         << "The verdict should say the run failed. Output: " << output;
 }
 
+TEST_F(ExampleTests, FilterExampleEmptySelectionFails)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+
+    // Test 1: a suite name that matches nothing fails the run
+    {
+        std::string output = strip_ansi(run_command(executable + " --suite=NoSuchSuite", &exit_code));
+
+        EXPECT_NE(exit_code, 0) << "An empty selection should fail the run. Output: " << output;
+        EXPECT_TRUE(output.find("No tests match the filter \"NoSuchSuite.*\"") != std::string::npos)
+            << "Missing message naming the filter. Output: " << output;
+        EXPECT_TRUE(output.find("NO TESTS RAN. RUN FAILED.") != std::string::npos)
+            << "Missing failed verdict line. Output: " << output;
+        EXPECT_TRUE(output.find("ALL TESTS PASSED!") == std::string::npos)
+            << "The verdict should not say the run passed. Output: " << output;
+    }
+
+    // Test 2: a test name that matches nothing fails the run
+    {
+        std::string output = strip_ansi(run_command(executable + " --test=MathSuite.NoSuchTest", &exit_code));
+
+        EXPECT_NE(exit_code, 0) << "An empty selection should fail the run. Output: " << output;
+        EXPECT_TRUE(output.find("No tests match the filter \"MathSuite.NoSuchTest\"") != std::string::npos)
+            << "Missing message naming the filter. Output: " << output;
+        EXPECT_TRUE(output.find("NO TESTS RAN. RUN FAILED.") != std::string::npos)
+            << "Missing failed verdict line. Output: " << output;
+    }
+
+    // Test 3: plain run() honors a command-line filter and names it
+    {
+        std::string output = strip_ansi(run_command(executable + " --all \"--gtest_filter=NoSuch*\"", &exit_code));
+
+        EXPECT_NE(exit_code, 0) << "An empty selection should fail the run. Output: " << output;
+        EXPECT_TRUE(output.find("No tests match the filter \"NoSuch*\"") != std::string::npos)
+            << "Missing message naming the filter. Output: " << output;
+        EXPECT_TRUE(output.find("ALL TESTS PASSED!") == std::string::npos)
+            << "The verdict should not say the run passed. Output: " << output;
+    }
+
+    // Test 4: a suite that matches still passes
+    {
+        std::string output = strip_ansi(run_command(executable + " --suite=MathSuite", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "A matching suite should pass. Output: " << output;
+        EXPECT_TRUE(output.find("NO TESTS RAN") == std::string::npos)
+            << "A matching suite should not report an empty selection. Output: " << output;
+    }
+}
+
 TEST_F(ExampleTests, CrashExampleRuns)
 {
     std::string executable = get_executable_path("crash");

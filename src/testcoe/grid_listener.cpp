@@ -293,6 +293,11 @@ namespace testcoe
                       << color::bold << color::red << m_failed_tests << " TESTS FAILED. See details above."
                       << color::reset << std::endl;
         }
+        else if (unit_test.test_to_run_count() == 0)
+        {
+            std::cout << std::endl
+                      << color::bold << color::red << "NO TESTS RAN. RUN FAILED." << color::reset << std::endl;
+        }
         else if (m_skipped_as_failed && (m_skipped_tests > 0 || unit_test.ad_hoc_test_result().Skipped()))
         {
             std::cout << std::endl
