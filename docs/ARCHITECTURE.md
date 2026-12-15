@@ -38,7 +38,8 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
 - **Key Functions**:
   - `init()` - Initializes Google Test and installs custom listeners
   - `run()` - Executes all tests. Returns 1 if any test or a global environment skipped and
-    `TESTCOE_SKIPPED_AS_FAILED` is set (same for `run(filter)`, `run_suite()` and `run_test()`)
+    `TESTCOE_SKIPPED_AS_FAILED` is set, or if no test was selected. A shard with no tests counts as none
+    selected (same for `run(filter)`, `run_suite()` and `run_test()`)
   - `run_suite()` - Executes specific test suite
   - `run_test()` - Executes specific test
 
