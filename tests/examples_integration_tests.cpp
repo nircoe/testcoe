@@ -326,6 +326,8 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedFlag)
     std::string math_output = strip_ansi(run_command(executable + " --suite=MathSuite", &exit_code));
 
     EXPECT_EQ(exit_code, 0) << "TESTCOE_SKIPPED_AS_FAILED should not fail a run without skips. Output: " << math_output;
+    EXPECT_TRUE(math_output.find("NO TESTS RAN") == std::string::npos)
+        << "A matching suite should not report an empty selection. Output: " << math_output;
     EXPECT_TRUE(math_output.find("ALL TESTS PASSED!") != std::string::npos)
         << "Missing passed verdict line. Output: " << math_output;
 }
@@ -418,13 +420,18 @@ TEST_F(ExampleTests, FilterExampleEmptySelectionFails)
             << "The verdict should not say the run passed. Output: " << output;
     }
 
-    // Test 4: a suite that matches still passes
+    // Test 4: help and list modes run no tests and still exit 0
     {
-        std::string output = strip_ansi(run_command(executable + " --suite=MathSuite", &exit_code));
+        std::string output = strip_ansi(run_command(executable + " --all --gtest_help", &exit_code));
 
-        EXPECT_EQ(exit_code, 0) << "A matching suite should pass. Output: " << output;
-        EXPECT_TRUE(output.find("NO TESTS RAN") == std::string::npos)
-            << "A matching suite should not report an empty selection. Output: " << output;
+        EXPECT_EQ(exit_code, 0) << "--gtest_help should exit 0. Output: " << output;
+        EXPECT_TRUE(output.find("No tests to run") == std::string::npos)
+            << "--gtest_help should not report an empty selection. Output: " << output;
+
+        output = strip_ansi(
+            run_command(executable + " --all --gtest_list_tests \"--gtest_filter=NoSuch*\"", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "--gtest_list_tests should exit 0. Output: " << output;
     }
 }
 

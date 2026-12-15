@@ -123,7 +123,7 @@ A run that selects no tests fails with exit code 1. It prints a message naming t
 `NO TESTS RAN. RUN FAILED.` line. Plain Google Test exits 0 here, which hides a stale suite or test name.
 
 This also covers a run where every test is `DISABLED_` and a shard that gets no tests (`GTEST_TOTAL_SHARDS` above
-the test count).
+the test count). `--gtest_help` and `--gtest_list_tests` run no tests and still exit 0.
 
 ## Documentation
 
