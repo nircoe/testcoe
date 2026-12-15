@@ -55,6 +55,12 @@ No test runs. Exits non-zero with the variable set, 0 without it.
 ```
 `SetupSuite`'s `SetUpTestSuite()` fails, so its test shows as failed, not skipped.
 
+### Match no tests:
+```bash
+./filter_example --suite=NoSuchSuite
+```
+Exits non-zero and prints `No tests match the filter "NoSuchSuite.*"`.
+
 ### Show help message:
 ```bash
 ./filter_example --help

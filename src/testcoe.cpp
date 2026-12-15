@@ -2,12 +2,21 @@
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <cstdlib>
+#include <iostream>
 #include <stdexcept>
+#include <string>
 
 namespace testcoe
 {
     static bool s_initialized = false;
     static bool s_skipped_as_failed = false;
+    static bool s_program_started = false;
+
+    // gtest skips the listeners for --gtest_help and --gtest_list_tests, so they never reach filtering
+    class program_start_probe : public ::testing::EmptyTestEventListener
+    {
+        void OnTestProgramStart(const ::testing::UnitTest &) override { s_program_started = true; }
+    };
 
     static bool read_skipped_as_failed()
     {
@@ -37,6 +46,7 @@ namespace testcoe
 
         s_skipped_as_failed = read_skipped_as_failed();
         install_grid_listener(s_skipped_as_failed);
+        ::testing::UnitTest::GetInstance()->listeners().Append(new program_start_probe);
         install_signal_handlers();
 
         s_initialized = true;
@@ -64,11 +74,24 @@ namespace testcoe
 
     static int run_all_tests()
     {
+        s_program_started = false;
         int result = RUN_ALL_TESTS();
+        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
+
+        // gtest returns 0 when nothing is selected, so a stale suite or test name would stay green
+        if (result == 0 && s_program_started && unit_test->test_to_run_count() == 0)
+        {
+            const std::string &filter = ::testing::GTEST_FLAG(filter);
+            if (filter == "*")
+                std::cerr << "No tests to run (none registered, all disabled, or an empty shard)" << std::endl;
+            else
+                std::cerr << "No tests match the filter \"" << filter << "\"" << std::endl;
+            return 1;
+        }
+
         if (result != 0 || !s_skipped_as_failed) return result;
 
         // A GTEST_SKIP() in a global environment runs no test, so skipped_test_count() stays 0
-        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
         if (unit_test->skipped_test_count() > 0 || unit_test->ad_hoc_test_result().Skipped()) return 1;
 
         return result;
