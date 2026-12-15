@@ -428,8 +428,8 @@ TEST_F(ExampleTests, FilterExampleEmptySelectionFails)
         EXPECT_TRUE(output.find("No tests to run") == std::string::npos)
             << "--gtest_help should not report an empty selection. Output: " << output;
 
-        output = strip_ansi(
-            run_command(executable + " --all --gtest_list_tests \"--gtest_filter=NoSuch*\"", &exit_code));
+        output =
+            strip_ansi(run_command(executable + " --all --gtest_list_tests \"--gtest_filter=NoSuch*\"", &exit_code));
 
         EXPECT_EQ(exit_code, 0) << "--gtest_list_tests should exit 0. Output: " << output;
     }
