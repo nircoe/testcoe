@@ -55,6 +55,12 @@ No test runs. Exits non-zero with the variable set, 0 without it.
 ```
 `SetupSuite`'s `SetUpTestSuite()` fails, so its test shows as failed, not skipped.
 
+### Fail a global setup:
+```bash
+./filter_example --fail-global-setup --suite=MathSuite
+```
+A global environment's `SetUp()` fails, so every test shows as failed, not skipped.
+
 ### Match no tests:
 ```bash
 ./filter_example --suite=NoSuchSuite
@@ -68,7 +74,7 @@ Exits non-zero and prints `No tests match the filter "NoSuchSuite.*"`.
 
 ## Test Suites Available
 
-The example contains five test suites:
+The example contains six test suites:
 
 1. **MathSuite** - Basic mathematical operations:
    - Addition
@@ -89,7 +95,11 @@ The example contains five test suites:
 4. **SkipSuite** - A test that skips itself with `GTEST_SKIP()`:
    - MissingDevice
 
-5. **SetupSuite** - A suite with a `SetUpTestSuite()` that fails with `--fail-suite-setup`:
+5. **SkipManySuite** - Two tests that skip themselves with `GTEST_SKIP()`:
+   - MissingDevice
+   - MissingNetwork
+
+6. **SetupSuite** - A suite with a `SetUpTestSuite()` that fails with `--fail-suite-setup`:
    - NeedsSetup
 
 ## Key Points

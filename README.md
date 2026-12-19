@@ -63,6 +63,7 @@ Run your tests to see the grid.
 ## Examples
 
 See the [examples/](examples/) directory for demonstrations:
+- [API misuse](examples/api/) - How wrong calls are rejected
 - [Basic usage](examples/basic/) - Grid visualization
 - [Crash handling](examples/crash/) - Stack traces on crashes
 - [Test filtering](examples/filter/) - Running specific tests

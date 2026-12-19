@@ -68,7 +68,7 @@ jobs:
           shell: bash
 
     format-check:
-        name: Format check
+        name: Format Check
         runs-on: ubuntu-26.04
         if: github.event.pull_request.draft == false || github.event_name == 'push'
         steps:
@@ -80,7 +80,7 @@ jobs:
           shell: bash
 
     coverage:
-        name: Linux GCC Coverage
+        name: Code Coverage
         runs-on: ubuntu-26.04
         if: github.event.pull_request.draft == false || github.event_name == 'push'
         permissions:
@@ -125,7 +125,7 @@ jobs:
             status=0
             gcovr --root . --object-directory build \
                 --filter 'src/' --filter 'include/' --exclude-throw-branches \
-                --fail-under-line 85 --fail-under-function 90 --fail-under-branch 75 \
+                --fail-under-line 95 --fail-under-function 97 --fail-under-branch 90 \
                 --markdown coverage.md --markdown-summary summary.md \
                 --markdown-title "testcoe Code Coverage Report" \
                 --html-details coverage.html --html-single-page \

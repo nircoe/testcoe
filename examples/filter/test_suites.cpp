@@ -94,6 +94,22 @@ TEST(SkipSuite, MissingDevice)
 }
 
 //==============================================================================
+// SkipManySuite (two tests that skip themselves)
+//==============================================================================
+
+TEST(SkipManySuite, MissingDevice)
+{
+    std::cout << "Running SkipManySuite.MissingDevice" << std::endl;
+    GTEST_SKIP() << "No device on this machine, skipping";
+}
+
+TEST(SkipManySuite, MissingNetwork)
+{
+    std::cout << "Running SkipManySuite.MissingNetwork" << std::endl;
+    GTEST_SKIP() << "No network on this machine, skipping";
+}
+
+//==============================================================================
 // SetupSuite (a suite with SetUpTestSuite(), fails it with --fail-suite-setup)
 //==============================================================================
 
@@ -109,5 +125,5 @@ protected:
 TEST_F(SetupSuite, NeedsSetup)
 {
     std::cout << "Running SetupSuite.NeedsSetup" << std::endl;
-    EXPECT_TRUE(true);
+    SUCCEED();
 }

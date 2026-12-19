@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <csignal>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -65,6 +66,47 @@ TEST(CrashTests, Abort)
 }
 
 //==============================================================================
+// Raised Signal Tests
+//==============================================================================
+
+// raise() instead of a real fault, because integer division by zero doesn't trap on every CPU
+TEST(CrashTests, RaiseSigfpe)
+{
+    std::cout << "This test will raise SIGFPE." << std::endl;
+
+    std::raise(SIGFPE);
+
+    FAIL() << "Test did not crash as expected";
+}
+
+TEST(CrashTests, RaiseSigill)
+{
+    std::cout << "This test will raise SIGILL." << std::endl;
+
+    std::raise(SIGILL);
+
+    FAIL() << "Test did not crash as expected";
+}
+
+TEST(CrashTests, RaiseSigterm)
+{
+    std::cout << "This test will raise SIGTERM." << std::endl;
+
+    std::raise(SIGTERM);
+
+    FAIL() << "Test did not crash as expected";
+}
+
+TEST(CrashTests, RaiseSigint)
+{
+    std::cout << "This test will raise SIGINT." << std::endl;
+
+    std::raise(SIGINT);
+
+    FAIL() << "Test did not crash as expected";
+}
+
+//==============================================================================
 // Death Test (regression test for testcoe/gtest death-test signal handler collision)
 //==============================================================================
 
@@ -73,6 +115,18 @@ TEST(CrashTests, Abort)
 TEST(CrashTests, AbortDeathTest)
 {
     EXPECT_DEATH(std::abort(), "");
+}
+
+// Threadsafe style runs the binary again as the child, which testcoe::init() must let through. The child
+// leaves with exit() because abort() would drop its coverage counts.
+TEST(CrashTests, ExitDeathTest)
+{
+    const std::string old_style = GTEST_FLAG_GET(death_test_style);
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+
+    EXPECT_EXIT(std::exit(3), ::testing::ExitedWithCode(3), "");
+
+    GTEST_FLAG_SET(death_test_style, old_style);
 }
 
 //==============================================================================
