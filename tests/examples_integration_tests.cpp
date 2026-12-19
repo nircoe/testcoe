@@ -750,6 +750,52 @@ TEST_F(ExampleTests, CrashExampleReportsRaisedSignals)
     }
 }
 
+// TESTCOE_TEST_HOOK is read only by builds that define TESTCOE_ENABLE_TEST_HOOKS, which the test build does
+TEST_F(ExampleTests, BasicExampleElapsedTimeWording)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    // Test 1: 70 seconds reads as minutes and seconds
+    {
+        scoped_env_var hook("TESTCOE_TEST_HOOK", "elapsed_seconds=70");
+        std::string output = strip_ansi(run_command(executable));
+        EXPECT_TRUE(output.find("1 minutes and 10 seconds") != std::string::npos)
+            << "Missing minutes wording. Output: " << output;
+    }
+
+    // Test 2: 3700 seconds reads as hours, minutes and seconds
+    {
+        scoped_env_var hook("TESTCOE_TEST_HOOK", "elapsed_seconds=3700");
+        std::string output = strip_ansi(run_command(executable));
+        EXPECT_TRUE(output.find("1 hours, 1 minutes and 40 seconds") != std::string::npos)
+            << "Missing hours wording. Output: " << output;
+    }
+
+    // Test 3: a different hook name leaves the real duration alone
+    {
+        scoped_env_var hook("TESTCOE_TEST_HOOK", "elapsed_seconds_other=3700");
+        std::string output = strip_ansi(run_command(executable));
+        EXPECT_TRUE(output.find("hours") == std::string::npos) << "Unrelated hook name was applied. Output: " << output;
+    }
+}
+
+#ifndef _WIN32
+TEST_F(ExampleTests, CrashExampleSurvivesFailedSymbolLookup)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    scoped_env_var hook("TESTCOE_TEST_HOOK", "dladdr_fail");
+    int exit_code = -1;
+    std::string output = run_command(executable + " --run-segfault", &exit_code);
+
+    EXPECT_NE(exit_code, 0) << "Crash example should exit non-zero after a segfault. Output: " << output;
+    EXPECT_TRUE(output.find("END OF CRASH REPORT") != std::string::npos)
+        << "Missing end-of-crash-report marker. Output: " << output;
+}
+#endif
+
 #if TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS
 TEST_F(ExampleTests, CrashExampleSurvivesUnreadableSource)
 {
