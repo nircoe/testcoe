@@ -14,7 +14,7 @@ target_link_libraries(testcoe_tests
         gtest
 )
 
-add_dependencies(testcoe_tests basic_example crash_example filter_example)
+add_dependencies(testcoe_tests api_example basic_example crash_example filter_example)
 
 target_compile_definitions(testcoe_tests
     PRIVATE

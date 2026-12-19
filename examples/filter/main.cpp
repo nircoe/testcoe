@@ -12,6 +12,12 @@ public:
     void SetUp() override { GTEST_SKIP() << "No device on this machine, skipping all tests"; }
 };
 
+class fail_environment : public ::testing::Environment
+{
+public:
+    void SetUp() override { FAIL() << "Global setup failed"; }
+};
+
 void print_help()
 {
     std::cout << "Usage: ./filter_example [options]" << std::endl;
@@ -22,6 +28,7 @@ void print_help()
     std::cout << "  --test=SUITE.TEST Run only the specified test" << std::endl;
     std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
+    std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
     std::cout << std::endl;
 }
 
@@ -54,6 +61,8 @@ int main(int argc, char **argv)
             g_fail_suite_setup = true;
         else if (arg == "--skip-global-setup")
             ::testing::AddGlobalTestEnvironment(new skip_environment());
+        else if (arg == "--fail-global-setup")
+            ::testing::AddGlobalTestEnvironment(new fail_environment());
         else if (arg.substr(0, 8) == "--suite=")
         {
             run_all = false;

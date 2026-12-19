@@ -2,6 +2,7 @@
 
 Examples demonstrating testcoe usage:
 
+- `api/` - Calling the API the wrong way
 - `basic/` - Grid visualization with multiple test files
 - `crash/` - Crash handling and stack traces
 - `filter/` - Running specific tests or suites

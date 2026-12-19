@@ -24,17 +24,18 @@
 #endif
 
 // Sets an env var for one test and always removes it on exit, so an early ASSERT_* return can't leak it into
-// later tests. An empty value removes it. Examples started by run_command() inherit it.
+// later tests. An empty value removes it, unless keep_empty is set. Windows always removes it. Examples started by
+// run_command() inherit it.
 class scoped_env_var
 {
     std::string m_name;
 
-    static void set(const std::string &name, const std::string &value)
+    static void set(const std::string &name, const std::string &value, bool keep_empty = false)
     {
 #ifdef _WIN32
         _putenv_s(name.c_str(), value.c_str());
 #else
-        if (value.empty())
+        if (value.empty() && !keep_empty)
             unsetenv(name.c_str());
         else
             setenv(name.c_str(), value.c_str(), 1);
@@ -42,7 +43,10 @@ class scoped_env_var
     }
 
 public:
-    scoped_env_var(std::string name, const std::string &value) : m_name(std::move(name)) { set(m_name, value); }
+    scoped_env_var(std::string name, const std::string &value, bool keep_empty = false) : m_name(std::move(name))
+    {
+        set(m_name, value, keep_empty);
+    }
     scoped_env_var(const scoped_env_var &) = delete;
     scoped_env_var &operator=(const scoped_env_var &) = delete;
     ~scoped_env_var() { set(m_name, ""); }
@@ -332,6 +336,54 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedFlag)
         << "Missing passed verdict line. Output: " << math_output;
 }
 
+// "0" and an empty value both turn the flag off, so CI can switch it off without unsetting it
+TEST_F(ExampleTests, FilterExampleSkippedAsFailedOffValues)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    int exit_code = -1;
+
+    // Test 1: "0" does not fail a run with a skip
+    {
+        scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "0");
+
+        std::string output = strip_ansi(run_command(executable + " --suite=SkipSuite", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "TESTCOE_SKIPPED_AS_FAILED=0 should not fail a run with a skip. Output: " << output;
+        EXPECT_TRUE(output.find("1 TEST SKIPPED. ALL THE REST PASSED!") != std::string::npos)
+            << "Missing skipped verdict line. Output: " << output;
+    }
+
+    // Test 2: an empty value does not fail a run with a skip
+    {
+        scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "", true);
+
+        std::string output = strip_ansi(run_command(executable + " --suite=SkipSuite", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "An empty TESTCOE_SKIPPED_AS_FAILED should not fail a run with a skip. Output: "
+                                << output;
+        EXPECT_TRUE(output.find("1 TEST SKIPPED. ALL THE REST PASSED!") != std::string::npos)
+            << "Missing skipped verdict line. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, FilterExampleReportsManySkippedTests)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string output = strip_ansi(run_command(executable + " --suite=SkipManySuite", &exit_code));
+
+    EXPECT_EQ(exit_code, 0) << "Skipped tests alone should not fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 2") != std::string::npos) << "Missing skipped count. Output: " << output;
+    EXPECT_TRUE(output.find("2 TESTS SKIPPED. ALL THE REST PASSED!") != std::string::npos)
+        << "Missing plural skipped verdict line. Output: " << output;
+}
+
 TEST_F(ExampleTests, FilterExampleSuiteSetupFailureIsFailed)
 {
     std::string executable = get_executable_path("filter");
@@ -350,6 +402,24 @@ TEST_F(ExampleTests, FilterExampleSuiteSetupFailureIsFailed)
         << "A test skipped by a failed suite setup should count as failed. Output: " << output;
     EXPECT_TRUE(output.find("Skipped Tests: 0") != std::string::npos)
         << "A test skipped by a failed suite setup should not count as skipped. Output: " << output;
+    EXPECT_TRUE(output.find("Not run, test setup failed") != std::string::npos)
+        << "Missing setup failure note in the failed section. Output: " << output;
+    EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleGlobalSetupFailureIsFailed)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string output = strip_ansi(run_command(executable + " --fail-global-setup --suite=MathSuite", &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "A failed global SetUp() should fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 0") != std::string::npos)
+        << "A test skipped by a failed global setup should not count as skipped. Output: " << output;
     EXPECT_TRUE(output.find("Not run, test setup failed") != std::string::npos)
         << "Missing setup failure note in the failed section. Output: " << output;
     EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
@@ -474,6 +544,24 @@ TEST_F(ExampleTests, CrashExampleDeathTestPassesCleanly)
         << "Death test run should report success via testcoe's own summary. Output: " << output;
 }
 
+// Same as above with the threadsafe death test style, where the child runs the binary again
+TEST_F(ExampleTests, CrashExampleExitDeathTestPassesCleanly)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    int exit_code = -1;
+    std::string output = run_command(executable + " --run-exit-death-test", &exit_code);
+
+    EXPECT_EQ(exit_code, 0) << "EXPECT_EXIT regression test should exit 0. Output: " << output;
+
+    EXPECT_TRUE(output.find("TEST TERMINATED BY") == std::string::npos)
+        << "testcoe's own crash handler must not fire for a passing EXPECT_EXIT test. Output: " << output;
+
+    EXPECT_TRUE(output.find("ALL TESTS PASSED") != std::string::npos)
+        << "Death test run should report success via testcoe's own summary. Output: " << output;
+}
+
 TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 {
     std::string executable = get_executable_path("crash");
@@ -505,9 +593,99 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 #endif
 }
 
+TEST_F(ExampleTests, ApiExampleRejectsMisuse)
+{
+    std::string executable = get_executable_path("api");
+    ASSERT_TRUE(executable_exists(executable)) << "Api example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string output = strip_ansi(run_command(executable, &exit_code));
+
+    // Test 1: every call before init() throws, and init() rejects null arguments
+    {
+        EXPECT_TRUE(output.find("run before init: threw \"testcoe is not initialized\"") != std::string::npos)
+            << "Missing run() throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("run(filter) before init: threw") != std::string::npos)
+            << "Missing run(filter) throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("run_suite before init: threw") != std::string::npos)
+            << "Missing run_suite() throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("run_test before init: threw") != std::string::npos)
+            << "Missing run_test() throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("init with null arguments: threw") != std::string::npos)
+            << "Missing init() throw on null arguments. Output: " << output;
+        EXPECT_TRUE(output.find("init with a null argv: threw") != std::string::npos)
+            << "Missing init() throw on a null argv. Output: " << output;
+    }
+
+    // Test 2: init() flips is_initialized(), and a second init() is ignored
+    {
+        EXPECT_TRUE(output.find("is_initialized: false") != std::string::npos)
+            << "Missing is_initialized() false before init. Output: " << output;
+        EXPECT_TRUE(output.find("is_initialized: true") != std::string::npos)
+            << "Missing is_initialized() true after init. Output: " << output;
+    }
+
+    // Test 3: empty filters and names throw
+    {
+        EXPECT_TRUE(output.find("run with an empty filter: threw") != std::string::npos)
+            << "Missing run(\"\") throw. Output: " << output;
+        EXPECT_TRUE(output.find("run_suite with an empty suite: threw") != std::string::npos)
+            << "Missing run_suite(\"\") throw. Output: " << output;
+        EXPECT_TRUE(output.find("run_test with an empty suite: threw") != std::string::npos)
+            << "Missing run_test() throw on an empty suite. Output: " << output;
+        EXPECT_TRUE(output.find("run_test with an empty test: threw") != std::string::npos)
+            << "Missing run_test() throw on an empty test. Output: " << output;
+    }
+
+    // Test 4: nothing registered fails the run
+    {
+        EXPECT_NE(exit_code, 0) << "A run with no tests should fail. Output: " << output;
+        EXPECT_TRUE(output.find("No tests to run") != std::string::npos)
+            << "Missing empty run message. Output: " << output;
+        EXPECT_TRUE(output.find("did not throw") == std::string::npos)
+            << "A misuse call was accepted. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, CrashExampleReportsRaisedSignals)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    struct signal_case
+    {
+        const char *flag;
+        const char *message;
+    };
+
+    const std::vector<signal_case> cases = {
+#if !defined(_WIN32) || defined(_MSC_VER)
+        // MinGW installs no handler for these two
+        {"--run-sigfpe", "(SIGFPE: Floating point exception)"},
+        {"--run-sigill", "(SIGILL: Illegal instruction)"},
+#endif
+        {"--run-sigterm", "(SIGTERM: Termination request)"},
+        {"--run-sigint", "(SIGINT: Interrupt)"},
+    };
+
+    for (const auto &entry : cases)
+    {
+        int exit_code = -1;
+        std::string output = run_command(executable + " " + entry.flag, &exit_code);
+
+        EXPECT_NE(exit_code, 0) << entry.flag << " should exit non-zero. Output: " << output;
+        EXPECT_TRUE(output.find("TEST TERMINATED BY SIGNAL") != std::string::npos)
+            << entry.flag << ": missing crash termination message. Output: " << output;
+        EXPECT_TRUE(output.find(entry.message) != std::string::npos)
+            << entry.flag << ": missing signal description. Output: " << output;
+    }
+}
+
 TEST_F(ExampleTests, AllExamplesExist)
 {
-    std::vector<std::string> examples = {"basic", "crash", "filter"};
+    std::vector<std::string> examples = {"api", "basic", "crash", "filter"};
 
     for (const auto &example : examples)
     {
