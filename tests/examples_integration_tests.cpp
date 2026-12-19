@@ -1,4 +1,6 @@
 #include <gtest/gtest.h>
+#include <chrono>
+#include <csignal>
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
@@ -16,8 +18,14 @@
     #endif
 #else
     #include <limits.h>
+    #include <poll.h>
     #include <sys/wait.h>
     #include <unistd.h>
+    #ifdef __APPLE__
+        #include <util.h>
+    #else
+        #include <pty.h>
+    #endif
     #ifndef PATH_MAX
         #define PATH_MAX 4096
     #endif
@@ -593,6 +601,65 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 #endif
 }
 
+#ifndef _WIN32
+// Runs the example with its stdout on a pseudo terminal, so it takes the interactive path. Reads until the child
+// closes the terminal (EIO on Linux, 0 on macOS) or the timeout hits.
+TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    int master = -1;
+    const pid_t child = forkpty(&master, nullptr, nullptr, nullptr);
+    ASSERT_NE(child, -1) << "forkpty failed";
+
+    if (child == 0)
+    {
+        setenv("TERM", "xterm", 1);
+        execl(executable.c_str(), executable.c_str(), static_cast<char *>(nullptr));
+        _exit(127);
+    }
+
+    std::string output;
+    char buffer[512];
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    bool timed_out = false;
+
+    while (true)
+    {
+        const auto left = deadline - std::chrono::steady_clock::now();
+        const auto left_ms = std::chrono::duration_cast<std::chrono::milliseconds>(left).count();
+        if (left_ms <= 0)
+        {
+            timed_out = true;
+            break;
+        }
+
+        pollfd fd = {master, POLLIN, 0};
+        if (poll(&fd, 1, static_cast<int>(left_ms)) <= 0) continue;
+
+        const ssize_t count = read(master, buffer, sizeof(buffer));
+        if (count <= 0) break;
+        output.append(buffer, static_cast<std::size_t>(count));
+    }
+
+    if (timed_out) kill(child, SIGKILL);
+    close(master);
+
+    int status = 0;
+    waitpid(child, &status, 0);
+
+    ASSERT_FALSE(timed_out) << "Basic example didn't finish in time. Output: " << output;
+    // The basic example has one intentionally failing test
+    EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) != 0)
+        << "Basic example should exit non-zero. Output: " << output;
+    EXPECT_TRUE(output.find("\033[H\033[J") != std::string::npos)
+        << "An interactive run should clear the screen for each redraw. Output: " << output;
+    EXPECT_TRUE(output.find("1 TESTS FAILED") != std::string::npos)
+        << "Missing failure summary. Output: " << output;
+}
+#endif
+
 TEST_F(ExampleTests, ApiExampleRejectsMisuse)
 {
     std::string executable = get_executable_path("api");
@@ -682,6 +749,26 @@ TEST_F(ExampleTests, CrashExampleReportsRaisedSignals)
             << entry.flag << ": missing signal description. Output: " << output;
     }
 }
+
+#if TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS
+TEST_F(ExampleTests, CrashExampleSurvivesUnreadableSource)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    for (const char *flag : {"--run-short-source", "--run-missing-source"})
+    {
+        int exit_code = -1;
+        std::string output = run_command(executable + " " + flag, &exit_code);
+
+        EXPECT_NE(exit_code, 0) << flag << " should exit non-zero. Output: " << output;
+        EXPECT_TRUE(output.find("TEST TERMINATED BY") != std::string::npos)
+            << flag << ": missing crash termination message. Output: " << output;
+        EXPECT_TRUE(output.find("END OF CRASH REPORT") != std::string::npos)
+            << flag << ": the crash report didn't finish. Output: " << output;
+    }
+}
+#endif
 
 TEST_F(ExampleTests, AllExamplesExist)
 {

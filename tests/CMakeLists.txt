@@ -14,6 +14,14 @@ target_link_libraries(testcoe_tests
         gtest
 )
 
+# forkpty lives in libutil on Linux (libc on macOS)
+if(UNIX AND NOT APPLE)
+    target_link_libraries(testcoe_tests
+        PRIVATE
+            util
+    )
+endif()
+
 add_dependencies(testcoe_tests api_example basic_example crash_example filter_example)
 
 target_compile_definitions(testcoe_tests

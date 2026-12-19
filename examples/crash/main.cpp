@@ -17,7 +17,8 @@ int main(int argc, char **argv)
     std::cout << "IMPORTANT: By default, all crash tests are skipped." << std::endl;
     std::cout << "To run one, pass --run-segfault, --run-abort, --run-divbyzero," << std::endl;
     std::cout << "--run-sigfpe, --run-sigill, --run-sigterm, --run-sigint," << std::endl;
-    std::cout << "--run-crash-suite, --run-death-test or --run-exit-death-test" << std::endl;
+    std::cout << "--run-short-source, --run-missing-source, --run-crash-suite," << std::endl;
+    std::cout << "--run-death-test or --run-exit-death-test" << std::endl;
     std::cout << std::endl;
 
     testcoe::init(&argc, argv);
@@ -60,6 +61,16 @@ int main(int argc, char **argv)
         {
             std::cout << "Running only the raised SIGINT test..." << std::endl;
             return testcoe::run_test("CrashTests", "RaiseSigint");
+        }
+        else if (arg == "--run-short-source")
+        {
+            std::cout << "Running only the short source file test..." << std::endl;
+            return testcoe::run_test("CrashTests", "ShortSourceFile");
+        }
+        else if (arg == "--run-missing-source")
+        {
+            std::cout << "Running only the missing source file test..." << std::endl;
+            return testcoe::run_test("CrashTests", "MissingSourceFile");
         }
         else if (arg == "--run-crash-suite")
         {
