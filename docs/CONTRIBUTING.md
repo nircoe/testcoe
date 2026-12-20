@@ -67,7 +67,7 @@ The CI runs the following checks:
 
 The Linux coverage job builds with GCC Debug and `--coverage`, runs `testcoe_tests`, and reports with `gcovr`.
 The tests run the example binaries as subprocesses, so their coverage of `src/` counts too.
-The report covers `src/` and `include/` only. The job fails below a floor: lines 95%, functions 97%, branches 90%.
+The report covers `src/` and `include/` only. The job fails below a floor: lines 95%, functions 97%, branches 89%.
 The floor sits just under the current numbers. Raise it when coverage goes up.
 
 - The job summary has a per-file table of line, function and branch coverage.
