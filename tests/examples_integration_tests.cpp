@@ -352,7 +352,7 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedOffValues)
 
     int exit_code = -1;
 
-    // Test 1: "0" does not fail a run with a skip
+    // Test 1: "0" doesn't fail a run with a skip
     {
         scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "0");
 
@@ -363,7 +363,9 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedOffValues)
             << "Missing skipped verdict line. Output: " << output;
     }
 
-    // Test 2: an empty value does not fail a run with a skip
+    // Test 2: an empty value doesn't fail a run with a skip. Windows can't set an empty variable (_putenv_s
+    // removes it), so there this block would only repeat the unset case.
+#ifndef _WIN32
     {
         scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "", true);
 
@@ -374,6 +376,7 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedOffValues)
         EXPECT_TRUE(output.find("1 TEST SKIPPED. ALL THE REST PASSED!") != std::string::npos)
             << "Missing skipped verdict line. Output: " << output;
     }
+#endif
 }
 
 TEST_F(ExampleTests, FilterExampleReportsManySkippedTests)
