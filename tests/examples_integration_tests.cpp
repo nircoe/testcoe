@@ -38,7 +38,7 @@ class scoped_env_var
 {
     std::string m_name;
 
-    static void set(const std::string &name, const std::string &value, bool keep_empty = false)
+    static void set(const std::string &name, const std::string &value, [[maybe_unused]] bool keep_empty = false)
     {
 #ifdef _WIN32
         _putenv_s(name.c_str(), value.c_str());
@@ -655,8 +655,7 @@ TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
         << "Basic example should exit non-zero. Output: " << output;
     EXPECT_TRUE(output.find("\033[H\033[J") != std::string::npos)
         << "An interactive run should clear the screen for each redraw. Output: " << output;
-    EXPECT_TRUE(output.find("1 TESTS FAILED") != std::string::npos)
-        << "Missing failure summary. Output: " << output;
+    EXPECT_TRUE(output.find("1 TESTS FAILED") != std::string::npos) << "Missing failure summary. Output: " << output;
 }
 #endif
 
