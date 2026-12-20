@@ -27,6 +27,7 @@ When fetching testcoe from another CMake project, set the same options with
 ./tests/testcoe_tests
 
 # Run examples
+./examples/api/api_example
 ./examples/basic/basic_example
 ./examples/crash/crash_example
 ./examples/filter/filter_example

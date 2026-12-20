@@ -10,14 +10,13 @@
 #endif
 
 // These tests crash on purpose with a wrong file name or line in the debug info, so the stack trace can't
-// print a source snippet. Each #line renames everything after it, so the order here is required: the short
-// file case uses __FILE__ (the real absolute path) and must come before the missing file case renames it.
+// print a source snippet.
 
 //==============================================================================
 // Source File Shorter Than The Crash Line
 //==============================================================================
 
-#line 99999 __FILE__
+#line 99999
 TESTCOE_CRASH_NOINLINE void testcoe_crash_example_short_file_write()
 {
     volatile int *volatile null_ptr = nullptr;

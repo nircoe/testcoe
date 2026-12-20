@@ -59,9 +59,7 @@ namespace testcoe
             void resolve_with_dladdr(frame &f)
             {
                 Dl_info info{};
-                int found = dladdr(reinterpret_cast<void *>(f.address), &info);
-                if (internal::hook_value("dladdr_fail")) found = 0;
-                if (!found) return;
+                if (!dladdr(reinterpret_cast<void *>(f.address), &info) || internal::hook_value("dladdr_fail")) return;
 
                 if (info.dli_fname) f.object = info.dli_fname;
                 if (!info.dli_sname) return;
