@@ -29,6 +29,7 @@ endif()
 add_executable(crash_example
     main.cpp
     crash_tests.cpp
+    crash_source_tests.cpp
 )
 
 testcoe_enable_static_mingw_runtime(crash_example)
@@ -55,4 +56,11 @@ endfunction()
 testcoe_add_crash_test(SegmentationFault --run-segfault)
 testcoe_add_crash_test(DivideByZero --run-divbyzero)
 testcoe_add_crash_test(Abort --run-abort)
+testcoe_add_crash_test(RaiseSigfpe --run-sigfpe)
+testcoe_add_crash_test(RaiseSigill --run-sigill)
+testcoe_add_crash_test(RaiseSigterm --run-sigterm)
+testcoe_add_crash_test(RaiseSigint --run-sigint)
+testcoe_add_crash_test(ShortSourceFile --run-short-source)
+testcoe_add_crash_test(MissingSourceFile --run-missing-source)
 testcoe_add_crash_test(AbortDeathTest --run-death-test)
+testcoe_add_crash_test(ExitDeathTest --run-exit-death-test)

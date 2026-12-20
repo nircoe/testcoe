@@ -6,6 +6,8 @@ Shows how testcoe catches crashes and prints a stack trace.
 
 - `main.cpp` - Main program that initializes testcoe and runs the tests
 - `crash_tests.cpp` - Various tests demonstrating different types of crashes
+- `crash_source_tests.cpp` - Crashes with a wrong file name or line in the debug info, so the stack trace has no
+  source snippet
 
 ## How to Build
 
@@ -34,8 +36,13 @@ because `main.cpp` always runs with its own filter.
 - `--run-segfault` - `CrashTests.SegmentationFault`
 - `--run-abort` - `CrashTests.Abort`
 - `--run-divbyzero` - `CrashTests.DivideByZero`
+- `--run-sigfpe`, `--run-sigill`, `--run-sigterm`, `--run-sigint` - `CrashTests.RaiseSigfpe`, `RaiseSigill`,
+  `RaiseSigterm` and `RaiseSigint`, each raises its signal with `raise()`
+- `--run-short-source`, `--run-missing-source` - `CrashTests.ShortSourceFile` and `MissingSourceFile`, crashes
+  whose source file is too short or doesn't exist
 - `--run-crash-suite` - the whole `CrashTests` suite
 - `--run-death-test` - `CrashTests.AbortDeathTest`
+- `--run-exit-death-test` - `CrashTests.ExitDeathTest`
 
 ```bash
 # Run only the segmentation fault test
@@ -52,18 +59,26 @@ cmake --build . --target run_crash_example_DivideByZero
 ```
 
 The targets are `run_crash_example_SegmentationFault`, `run_crash_example_DivideByZero`,
-`run_crash_example_Abort` and `run_crash_example_AbortDeathTest`.
+`run_crash_example_Abort`, `run_crash_example_RaiseSigfpe`, `run_crash_example_RaiseSigill`,
+`run_crash_example_RaiseSigterm`, `run_crash_example_RaiseSigint`, `run_crash_example_ShortSourceFile`,
+`run_crash_example_MissingSourceFile`, `run_crash_example_AbortDeathTest` and
+`run_crash_example_ExitDeathTest`.
 
 ## Available Crash Tests
 
 - `SegmentationFault` - null pointer dereference
 - `DivideByZero` - division by zero
 - `Abort` - program abort
+- `RaiseSigfpe`, `RaiseSigill`, `RaiseSigterm`, `RaiseSigint` - a signal raised with `raise()`
 - `StackOverflow` - stack overflow
 - `OutOfBounds` - out-of-bounds access
 - `StreamRedirection` - crashes with redirected streams
+- `ShortSourceFile`, `MissingSourceFile` - crash with a source file that is too short or doesn't exist, so the
+  stack trace has no snippet
 - `AbortDeathTest` - Regression test for gtest's `EXPECT_DEATH` under testcoe (never skipped, only runs with
   `--run-death-test`)
+- `ExitDeathTest` - Same check with gtest's threadsafe death test style, where the child ends with `exit()`
+  (only runs with `--run-exit-death-test`)
 
 `StackOverflow`, `OutOfBounds` and `StreamRedirection` skip themselves with `GTEST_SKIP()` and have no flag yet.
 

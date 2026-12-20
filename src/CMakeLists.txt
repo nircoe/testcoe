@@ -21,6 +21,13 @@ target_include_directories(testcoe
 
 testcoe_enable_strict_warnings(testcoe)
 
+if(TESTCOE_BUILD_TESTS AND TESTCOE_BUILD_EXAMPLES)
+    target_compile_definitions(testcoe
+        PRIVATE
+            TESTCOE_ENABLE_TEST_HOOKS
+    )
+endif()
+
 if(TESTCOE_STACKTRACE_BACKEND STREQUAL "execinfo")
     target_link_options(testcoe INTERFACE -rdynamic)
 endif()

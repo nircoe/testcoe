@@ -21,12 +21,14 @@ if(NOT TARGET testcoe)
     FetchContent_MakeAvailable(testcoe)
 endif()
 
+add_subdirectory(api)
 add_subdirectory(basic)
 add_subdirectory(crash)
 add_subdirectory(filter)
 
 add_custom_target(build_all_examples
     DEPENDS
+        api_example
         basic_example
         crash_example
         filter_example

@@ -1,6 +1,7 @@
 #include <testcoe/grid_listener.hpp>
 #include <testcoe/signal_handler.hpp>
 #include <testcoe/terminal_utils.hpp>
+#include <testcoe/test_hooks.hpp>
 #include <algorithm>
 #include <iomanip>
 #include <iostream>
@@ -259,15 +260,17 @@ namespace testcoe
 
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::seconds>(end_time - m_start_time);
+        auto seconds = duration.count();
+        if (auto hook = internal::hook_value("elapsed_seconds")) seconds = *hook;
 
         std::stringstream time_elapsed;
-        if (duration.count() >= 3600)
-            time_elapsed << (duration.count() / 3600) << " hours, " << ((duration.count() % 3600) / 60)
-                         << " minutes and " << (duration.count() % 60) << " seconds";
-        else if (duration.count() >= 60)
-            time_elapsed << (duration.count() / 60) << " minutes and " << (duration.count() % 60) << " seconds";
+        if (seconds >= 3600)
+            time_elapsed << (seconds / 3600) << " hours, " << ((seconds % 3600) / 60) << " minutes and "
+                         << (seconds % 60) << " seconds";
+        else if (seconds >= 60)
+            time_elapsed << (seconds / 60) << " minutes and " << (seconds % 60) << " seconds";
         else
-            time_elapsed << duration.count() << " seconds";
+            time_elapsed << seconds << " seconds";
 
         print_grid();
 

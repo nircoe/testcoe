@@ -1,4 +1,6 @@
 #include <gtest/gtest.h>
+#include <chrono>
+#include <csignal>
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
@@ -16,25 +18,32 @@
     #endif
 #else
     #include <limits.h>
+    #include <poll.h>
     #include <sys/wait.h>
     #include <unistd.h>
+    #ifdef __APPLE__
+        #include <util.h>
+    #else
+        #include <pty.h>
+    #endif
     #ifndef PATH_MAX
         #define PATH_MAX 4096
     #endif
 #endif
 
 // Sets an env var for one test and always removes it on exit, so an early ASSERT_* return can't leak it into
-// later tests. An empty value removes it. Examples started by run_command() inherit it.
+// later tests. An empty value removes it, unless keep_empty is set. Windows always removes it. Examples started by
+// run_command() inherit it.
 class scoped_env_var
 {
     std::string m_name;
 
-    static void set(const std::string &name, const std::string &value)
+    static void set(const std::string &name, const std::string &value, [[maybe_unused]] bool keep_empty = false)
     {
 #ifdef _WIN32
         _putenv_s(name.c_str(), value.c_str());
 #else
-        if (value.empty())
+        if (value.empty() && !keep_empty)
             unsetenv(name.c_str());
         else
             setenv(name.c_str(), value.c_str(), 1);
@@ -42,7 +51,10 @@ class scoped_env_var
     }
 
 public:
-    scoped_env_var(std::string name, const std::string &value) : m_name(std::move(name)) { set(m_name, value); }
+    scoped_env_var(std::string name, const std::string &value, bool keep_empty = false) : m_name(std::move(name))
+    {
+        set(m_name, value, keep_empty);
+    }
     scoped_env_var(const scoped_env_var &) = delete;
     scoped_env_var &operator=(const scoped_env_var &) = delete;
     ~scoped_env_var() { set(m_name, ""); }
@@ -332,6 +344,57 @@ TEST_F(ExampleTests, FilterExampleSkippedAsFailedFlag)
         << "Missing passed verdict line. Output: " << math_output;
 }
 
+// "0" and an empty value both turn the flag off, so CI can switch it off without unsetting it
+TEST_F(ExampleTests, FilterExampleSkippedAsFailedOffValues)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    int exit_code = -1;
+
+    // Test 1: "0" doesn't fail a run with a skip
+    {
+        scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "0");
+
+        std::string output = strip_ansi(run_command(executable + " --suite=SkipSuite", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "TESTCOE_SKIPPED_AS_FAILED=0 should not fail a run with a skip. Output: " << output;
+        EXPECT_TRUE(output.find("1 TEST SKIPPED. ALL THE REST PASSED!") != std::string::npos)
+            << "Missing skipped verdict line. Output: " << output;
+    }
+
+    // Test 2: an empty value doesn't fail a run with a skip. Windows can't set an empty variable (_putenv_s
+    // removes it), so there this block would only repeat the unset case.
+#ifndef _WIN32
+    {
+        scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "", true);
+
+        std::string output = strip_ansi(run_command(executable + " --suite=SkipSuite", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "An empty TESTCOE_SKIPPED_AS_FAILED should not fail a run with a skip. Output: "
+                                << output;
+        EXPECT_TRUE(output.find("1 TEST SKIPPED. ALL THE REST PASSED!") != std::string::npos)
+            << "Missing skipped verdict line. Output: " << output;
+    }
+#endif
+}
+
+TEST_F(ExampleTests, FilterExampleReportsManySkippedTests)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string output = strip_ansi(run_command(executable + " --suite=SkipManySuite", &exit_code));
+
+    EXPECT_EQ(exit_code, 0) << "Skipped tests alone should not fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 2") != std::string::npos) << "Missing skipped count. Output: " << output;
+    EXPECT_TRUE(output.find("2 TESTS SKIPPED. ALL THE REST PASSED!") != std::string::npos)
+        << "Missing plural skipped verdict line. Output: " << output;
+}
+
 TEST_F(ExampleTests, FilterExampleSuiteSetupFailureIsFailed)
 {
     std::string executable = get_executable_path("filter");
@@ -350,6 +413,24 @@ TEST_F(ExampleTests, FilterExampleSuiteSetupFailureIsFailed)
         << "A test skipped by a failed suite setup should count as failed. Output: " << output;
     EXPECT_TRUE(output.find("Skipped Tests: 0") != std::string::npos)
         << "A test skipped by a failed suite setup should not count as skipped. Output: " << output;
+    EXPECT_TRUE(output.find("Not run, test setup failed") != std::string::npos)
+        << "Missing setup failure note in the failed section. Output: " << output;
+    EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleGlobalSetupFailureIsFailed)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string output = strip_ansi(run_command(executable + " --fail-global-setup --suite=MathSuite", &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "A failed global SetUp() should fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 0") != std::string::npos)
+        << "A test skipped by a failed global setup should not count as skipped. Output: " << output;
     EXPECT_TRUE(output.find("Not run, test setup failed") != std::string::npos)
         << "Missing setup failure note in the failed section. Output: " << output;
     EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
@@ -474,6 +555,24 @@ TEST_F(ExampleTests, CrashExampleDeathTestPassesCleanly)
         << "Death test run should report success via testcoe's own summary. Output: " << output;
 }
 
+// Same as above with the threadsafe death test style, where the child runs the binary again
+TEST_F(ExampleTests, CrashExampleExitDeathTestPassesCleanly)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    int exit_code = -1;
+    std::string output = run_command(executable + " --run-exit-death-test", &exit_code);
+
+    EXPECT_EQ(exit_code, 0) << "EXPECT_EXIT regression test should exit 0. Output: " << output;
+
+    EXPECT_TRUE(output.find("TEST TERMINATED BY") == std::string::npos)
+        << "testcoe's own crash handler must not fire for a passing EXPECT_EXIT test. Output: " << output;
+
+    EXPECT_TRUE(output.find("ALL TESTS PASSED") != std::string::npos)
+        << "Death test run should report success via testcoe's own summary. Output: " << output;
+}
+
 TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 {
     std::string executable = get_executable_path("crash");
@@ -505,9 +604,223 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 #endif
 }
 
+#ifndef _WIN32
+// Runs the example with its stdout on a pseudo terminal, so it takes the interactive path. Reads until the child
+// closes the terminal (EIO on Linux, 0 on macOS) or the timeout hits.
+TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    int master = -1;
+    const pid_t child = forkpty(&master, nullptr, nullptr, nullptr);
+    ASSERT_NE(child, -1) << "forkpty failed";
+
+    if (child == 0)
+    {
+        setenv("TERM", "xterm", 1);
+        execl(executable.c_str(), executable.c_str(), static_cast<char *>(nullptr));
+        _exit(127);
+    }
+
+    std::string output;
+    char buffer[512];
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    bool timed_out = false;
+
+    while (true)
+    {
+        const auto left = deadline - std::chrono::steady_clock::now();
+        const auto left_ms = std::chrono::duration_cast<std::chrono::milliseconds>(left).count();
+        if (left_ms <= 0)
+        {
+            timed_out = true;
+            break;
+        }
+
+        pollfd fd = {master, POLLIN, 0};
+        if (poll(&fd, 1, static_cast<int>(left_ms)) <= 0) continue;
+
+        const ssize_t count = read(master, buffer, sizeof(buffer));
+        if (count <= 0) break;
+        output.append(buffer, static_cast<std::size_t>(count));
+    }
+
+    if (timed_out) kill(child, SIGKILL);
+    close(master);
+
+    int status = 0;
+    waitpid(child, &status, 0);
+
+    ASSERT_FALSE(timed_out) << "Basic example didn't finish in time. Output: " << output;
+    // The basic example has one intentionally failing test
+    EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) != 0)
+        << "Basic example should exit non-zero. Output: " << output;
+    EXPECT_TRUE(output.find("\033[H\033[J") != std::string::npos)
+        << "An interactive run should clear the screen for each redraw. Output: " << output;
+    EXPECT_TRUE(output.find("1 TESTS FAILED") != std::string::npos) << "Missing failure summary. Output: " << output;
+}
+#endif
+
+TEST_F(ExampleTests, ApiExampleRejectsMisuse)
+{
+    std::string executable = get_executable_path("api");
+    ASSERT_TRUE(executable_exists(executable)) << "Api example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    int exit_code = -1;
+    std::string output = strip_ansi(run_command(executable, &exit_code));
+
+    // Test 1: every call before init() throws, and init() rejects null arguments
+    {
+        EXPECT_TRUE(output.find("run before init: threw \"testcoe is not initialized\"") != std::string::npos)
+            << "Missing run() throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("run(filter) before init: threw") != std::string::npos)
+            << "Missing run(filter) throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("run_suite before init: threw") != std::string::npos)
+            << "Missing run_suite() throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("run_test before init: threw") != std::string::npos)
+            << "Missing run_test() throw before init. Output: " << output;
+        EXPECT_TRUE(output.find("init with null arguments: threw") != std::string::npos)
+            << "Missing init() throw on null arguments. Output: " << output;
+        EXPECT_TRUE(output.find("init with a null argv: threw") != std::string::npos)
+            << "Missing init() throw on a null argv. Output: " << output;
+    }
+
+    // Test 2: init() flips is_initialized(), and a second init() is ignored
+    {
+        EXPECT_TRUE(output.find("is_initialized: false") != std::string::npos)
+            << "Missing is_initialized() false before init. Output: " << output;
+        EXPECT_TRUE(output.find("is_initialized: true") != std::string::npos)
+            << "Missing is_initialized() true after init. Output: " << output;
+    }
+
+    // Test 3: empty filters and names throw
+    {
+        EXPECT_TRUE(output.find("run with an empty filter: threw") != std::string::npos)
+            << "Missing run(\"\") throw. Output: " << output;
+        EXPECT_TRUE(output.find("run_suite with an empty suite: threw") != std::string::npos)
+            << "Missing run_suite(\"\") throw. Output: " << output;
+        EXPECT_TRUE(output.find("run_test with an empty suite: threw") != std::string::npos)
+            << "Missing run_test() throw on an empty suite. Output: " << output;
+        EXPECT_TRUE(output.find("run_test with an empty test: threw") != std::string::npos)
+            << "Missing run_test() throw on an empty test. Output: " << output;
+    }
+
+    // Test 4: nothing registered fails the run
+    {
+        EXPECT_NE(exit_code, 0) << "A run with no tests should fail. Output: " << output;
+        EXPECT_TRUE(output.find("No tests to run") != std::string::npos)
+            << "Missing empty run message. Output: " << output;
+        EXPECT_TRUE(output.find("did not throw") == std::string::npos)
+            << "A misuse call was accepted. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, CrashExampleReportsRaisedSignals)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    struct signal_case
+    {
+        const char *flag;
+        const char *message;
+    };
+
+    const std::vector<signal_case> cases = {
+#if !defined(_WIN32) || defined(_MSC_VER)
+        // MinGW installs no handler for these two
+        {"--run-sigfpe", "(SIGFPE: Floating point exception)"},
+        {"--run-sigill", "(SIGILL: Illegal instruction)"},
+#endif
+        {"--run-sigterm", "(SIGTERM: Termination request)"},
+        {"--run-sigint", "(SIGINT: Interrupt)"},
+    };
+
+    for (const auto &entry : cases)
+    {
+        int exit_code = -1;
+        std::string output = run_command(executable + " " + entry.flag, &exit_code);
+
+        EXPECT_NE(exit_code, 0) << entry.flag << " should exit non-zero. Output: " << output;
+        EXPECT_TRUE(output.find("TEST TERMINATED BY SIGNAL") != std::string::npos)
+            << entry.flag << ": missing crash termination message. Output: " << output;
+        EXPECT_TRUE(output.find(entry.message) != std::string::npos)
+            << entry.flag << ": missing signal description. Output: " << output;
+    }
+}
+
+// TESTCOE_TEST_HOOK is read only by builds that define TESTCOE_ENABLE_TEST_HOOKS, which the test build does
+TEST_F(ExampleTests, BasicExampleElapsedTimeWording)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    // Test 1: 70 seconds reads as minutes and seconds
+    {
+        scoped_env_var hook("TESTCOE_TEST_HOOK", "elapsed_seconds=70");
+        std::string output = strip_ansi(run_command(executable));
+        EXPECT_TRUE(output.find("1 minutes and 10 seconds") != std::string::npos)
+            << "Missing minutes wording. Output: " << output;
+    }
+
+    // Test 2: 3700 seconds reads as hours, minutes and seconds
+    {
+        scoped_env_var hook("TESTCOE_TEST_HOOK", "elapsed_seconds=3700");
+        std::string output = strip_ansi(run_command(executable));
+        EXPECT_TRUE(output.find("1 hours, 1 minutes and 40 seconds") != std::string::npos)
+            << "Missing hours wording. Output: " << output;
+    }
+
+    // Test 3: a different hook name leaves the real duration alone
+    {
+        scoped_env_var hook("TESTCOE_TEST_HOOK", "elapsed_seconds_other=3700");
+        std::string output = strip_ansi(run_command(executable));
+        EXPECT_TRUE(output.find("hours") == std::string::npos) << "Unrelated hook name was applied. Output: " << output;
+    }
+}
+
+#ifndef _WIN32
+TEST_F(ExampleTests, CrashExampleSurvivesFailedSymbolLookup)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    scoped_env_var hook("TESTCOE_TEST_HOOK", "dladdr_fail");
+    int exit_code = -1;
+    std::string output = run_command(executable + " --run-segfault", &exit_code);
+
+    EXPECT_NE(exit_code, 0) << "Crash example should exit non-zero after a segfault. Output: " << output;
+    EXPECT_TRUE(output.find("END OF CRASH REPORT") != std::string::npos)
+        << "Missing end-of-crash-report marker. Output: " << output;
+}
+#endif
+
+#if TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS
+TEST_F(ExampleTests, CrashExampleSurvivesUnreadableSource)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    for (const char *flag : {"--run-short-source", "--run-missing-source"})
+    {
+        int exit_code = -1;
+        std::string output = run_command(executable + " " + flag, &exit_code);
+
+        EXPECT_NE(exit_code, 0) << flag << " should exit non-zero. Output: " << output;
+        EXPECT_TRUE(output.find("TEST TERMINATED BY") != std::string::npos)
+            << flag << ": missing crash termination message. Output: " << output;
+        EXPECT_TRUE(output.find("END OF CRASH REPORT") != std::string::npos)
+            << flag << ": the crash report didn't finish. Output: " << output;
+    }
+}
+#endif
+
 TEST_F(ExampleTests, AllExamplesExist)
 {
-    std::vector<std::string> examples = {"basic", "crash", "filter"};
+    std::vector<std::string> examples = {"api", "basic", "crash", "filter"};
 
     for (const auto &example : examples)
     {
