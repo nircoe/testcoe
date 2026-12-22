@@ -670,6 +670,37 @@ TEST_F(ExampleTests, BasicExampleRepeatsTests)
     EXPECT_EQ(exit_code, 0) << "Repeated run should exit 0. Output: " << output;
 }
 
+TEST_F(ExampleTests, FilterExampleRepeatKeepsEarlierRoundFailures)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+    const std::string command = executable + " --fail-first-round --suite=MathSuite";
+
+    // Test 1: a failure in the first round only is listed and fails the run
+    {
+        int exit_code = -1;
+        const std::string output = strip_ansi(run_command(command + " --gtest_repeat=2", &exit_code));
+
+        EXPECT_NE(exit_code, 0) << "The first round failed. Output: " << output;
+        EXPECT_TRUE(output.find("Failed Tests: 0") != std::string::npos)
+            << "Counts should cover the last round. Output: " << output;
+        EXPECT_TRUE(output.find("Addition (round 1):") != std::string::npos)
+            << "Missing the failure with its round. Output: " << output;
+        EXPECT_TRUE(output.find("TESTS FAILED IN AN EARLIER ROUND, RUN FAILED.") != std::string::npos)
+            << "Missing the failed verdict line. Output: " << output;
+        EXPECT_TRUE(output.find("ALL TESTS PASSED") == std::string::npos)
+            << "A failed run should not say all passed. Output: " << output;
+    }
+
+    // Test 2: without repeat there is no round label
+    {
+        const std::string output = strip_ansi(run_command(command));
+
+        EXPECT_TRUE(output.find("Addition:") != std::string::npos) << "Missing the failure. Output: " << output;
+        EXPECT_TRUE(output.find("(round") == std::string::npos) << "Unexpected round label. Output: " << output;
+    }
+}
+
 #ifndef _WIN32
 TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
 {

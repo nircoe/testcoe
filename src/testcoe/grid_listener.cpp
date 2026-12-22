@@ -3,6 +3,7 @@
 #include <testcoe/terminal_utils.hpp>
 #include <testcoe/test_hooks.hpp>
 #include <algorithm>
+#include <format>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -134,8 +135,9 @@ namespace testcoe
         std::cerr.rdbuf(m_null_stream.rdbuf());
     }
 
-    void grid_test_listener::OnTestIterationStart(const testing::UnitTest &, int)
+    void grid_test_listener::OnTestIterationStart(const testing::UnitTest &, int iteration)
     {
+        m_round = iteration + 1;
         m_completed_tests = 0;
         m_passed_tests = 0;
         m_failed_tests = 0;
@@ -146,7 +148,6 @@ namespace testcoe
         for (auto &[suite_name, statuses] : m_suite_test_status)
             std::fill(statuses.begin(), statuses.end(), test_status::not_run);
 
-        m_failed_test_output.clear();
         m_skipped_test_output.clear();
     }
 
@@ -218,7 +219,9 @@ namespace testcoe
             status = test_status::failed;
             ++m_failed_tests;
             const std::string output = result->Failed() ? m_current_output.str() : "Not run, test setup failed\n";
-            m_failed_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + output);
+            const std::string label =
+                GTEST_FLAG_GET(repeat) != 1 ? std::format("{} (round {})", m_current_test, m_round) : m_current_test;
+            m_failed_test_output[m_current_test_suite].push_back(label + ":\n" + output);
         }
         else if (result->Skipped())
         {
@@ -303,13 +306,20 @@ namespace testcoe
 
         if (m_skipped_tests > 0) print_section(color::cyan, "Skipped Tests", m_skipped_test_output);
 
+        // The counts cover the last round only, this also holds failures from earlier rounds
+        if (!m_failed_test_output.empty()) print_section(color::red, "Failed  Tests", m_failed_test_output);
+
         if (m_failed_tests > 0)
         {
-            print_section(color::red, "Failed  Tests", m_failed_test_output);
-
             std::cout << std::endl
                       << color::bold << color::red << m_failed_tests << " TESTS FAILED. See details above."
                       << color::reset << std::endl;
+        }
+        else if (!m_failed_test_output.empty())
+        {
+            std::cout << std::endl
+                      << color::bold << color::red << "TESTS FAILED IN AN EARLIER ROUND, RUN FAILED." << color::reset
+                      << std::endl;
         }
         else if (unit_test.test_to_run_count() == 0)
         {

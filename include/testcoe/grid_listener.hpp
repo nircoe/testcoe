@@ -50,6 +50,7 @@ namespace testcoe
         int m_passed_tests;
         int m_failed_tests;
         int m_skipped_tests;
+        int m_round = 1;
         std::chrono::time_point<std::chrono::high_resolution_clock> m_start_time;
 
         std::streambuf *m_original_cout_buf;

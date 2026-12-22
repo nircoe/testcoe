@@ -67,6 +67,12 @@ A global environment's `SetUp()` fails, so every test shows as failed, not skipp
 ```
 Exits non-zero and prints `No tests match the filter "NoSuchSuite.*"`.
 
+### Fail only the first round:
+```bash
+./filter_example --fail-first-round --suite=MathSuite --gtest_repeat=2
+```
+`MathSuite.Addition` fails in round 1 and passes in round 2. The failure is still listed and the run exits non-zero.
+
 ### Show help message:
 ```bash
 ./filter_example --help

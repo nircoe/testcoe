@@ -5,6 +5,7 @@
 #include <string>
 
 extern bool g_fail_suite_setup;
+extern bool g_fail_first_round;
 
 class skip_environment : public ::testing::Environment
 {
@@ -26,6 +27,7 @@ void print_help()
     std::cout << "  --all            Run all tests (default)" << std::endl;
     std::cout << "  --suite=NAME     Run only the specified test suite" << std::endl;
     std::cout << "  --test=SUITE.TEST Run only the specified test" << std::endl;
+    std::cout << "  --fail-first-round Make MathSuite.Addition fail on its first run only" << std::endl;
     std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
     std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
@@ -57,6 +59,8 @@ int main(int argc, char **argv)
             show_help = true;
         else if (arg == "--all")
             run_all = true;
+        else if (arg == "--fail-first-round")
+            g_fail_first_round = true;
         else if (arg == "--fail-suite-setup")
             g_fail_suite_setup = true;
         else if (arg == "--skip-global-setup")

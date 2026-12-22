@@ -4,6 +4,7 @@
 #include <vector>
 
 bool g_fail_suite_setup = false;
+bool g_fail_first_round = false;
 
 //==============================================================================
 // MathSuite (basic math operations)
@@ -12,6 +13,11 @@ bool g_fail_suite_setup = false;
 TEST(MathSuite, Addition)
 {
     std::cout << "Running MathSuite.Addition" << std::endl;
+    if (g_fail_first_round)
+    {
+        g_fail_first_round = false; // so later --gtest_repeat rounds pass
+        ADD_FAILURE() << "Failing in the first round only";
+    }
     EXPECT_EQ(1 + 1, 2);
 }
 
