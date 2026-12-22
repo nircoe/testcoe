@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
+#include <chrono>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 bool g_fail_suite_setup = false;
 bool g_fail_first_round = false;
 bool g_skip_first_round = false;
+bool g_slow_first_round = false;
 
 //==============================================================================
 // MathSuite (basic math operations)
@@ -36,6 +39,11 @@ TEST(MathSuite, Subtraction)
 TEST(MathSuite, Multiplication)
 {
     std::cout << "Running MathSuite.Multiplication" << std::endl;
+    if (g_slow_first_round)
+    {
+        g_slow_first_round = false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    }
     EXPECT_EQ(2 * 3, 6);
 }
 

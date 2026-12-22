@@ -7,6 +7,7 @@
 extern bool g_fail_suite_setup;
 extern bool g_fail_first_round;
 extern bool g_skip_first_round;
+extern bool g_slow_first_round;
 
 class skip_environment : public ::testing::Environment
 {
@@ -30,6 +31,7 @@ void print_help()
     std::cout << "  --test=SUITE.TEST Run only the specified test" << std::endl;
     std::cout << "  --fail-first-round Make MathSuite.Addition fail on its first run only" << std::endl;
     std::cout << "  --skip-first-round Make MathSuite.Subtraction skip on its first run only" << std::endl;
+    std::cout << "  --slow-first-round Make MathSuite.Multiplication slow on its first run only" << std::endl;
     std::cout << "  --run-twice      With --suite, run the suite two times in one process" << std::endl;
     std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
@@ -67,6 +69,8 @@ int main(int argc, char **argv)
             g_fail_first_round = true;
         else if (arg == "--skip-first-round")
             g_skip_first_round = true;
+        else if (arg == "--slow-first-round")
+            g_slow_first_round = true;
         else if (arg == "--run-twice")
             run_twice = true;
         else if (arg == "--fail-suite-setup")

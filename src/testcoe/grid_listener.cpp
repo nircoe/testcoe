@@ -93,7 +93,6 @@ namespace testcoe
     {
         if (!listener) throw std::invalid_argument("Null listener passed to grid_test_listener constructor");
 
-        m_start_time = std::chrono::high_resolution_clock::now();
         g_original_cout_buf = m_original_cout_buf;
         g_original_cerr_buf = m_original_cerr_buf;
     }
@@ -112,6 +111,7 @@ namespace testcoe
         // These outlive --gtest_repeat rounds, but not the run
         m_failed_test_output.clear();
         m_skipped_in_any_round = false;
+        m_start_time = std::chrono::high_resolution_clock::now();
 
         m_total_tests = unit_test.total_test_count();
         for (int i = 0; i < unit_test.total_test_suite_count(); ++i)

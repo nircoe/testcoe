@@ -735,6 +735,20 @@ TEST_F(ExampleTests, FilterExampleSecondRunStartsClean)
         << "A second run is not a repeat round. Output: " << output;
 }
 
+TEST_F(ExampleTests, FilterExampleSecondRunTimesItself)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    const std::string output =
+        strip_ansi(run_command(executable + " --run-twice --slow-first-round --suite=MathSuite"));
+
+    const std::size_t second_time = output.rfind("Time Elapsed: ");
+    ASSERT_NE(second_time, std::string::npos) << "Missing elapsed time. Output: " << output;
+    EXPECT_EQ(output.find("Time Elapsed: 0 seconds", second_time), second_time)
+        << "The second run should not count the first one. Output: " << output;
+}
+
 #ifndef _WIN32
 TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
 {
