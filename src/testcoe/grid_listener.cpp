@@ -134,7 +134,21 @@ namespace testcoe
         std::cerr.rdbuf(m_null_stream.rdbuf());
     }
 
-    void grid_test_listener::OnTestIterationStart(const testing::UnitTest &, int) { }
+    void grid_test_listener::OnTestIterationStart(const testing::UnitTest &, int)
+    {
+        m_completed_tests = 0;
+        m_passed_tests = 0;
+        m_failed_tests = 0;
+        m_skipped_tests = 0;
+
+        for (auto &[suite_name, index] : m_current_test_index)
+            index = 0;
+        for (auto &[suite_name, statuses] : m_suite_test_status)
+            std::fill(statuses.begin(), statuses.end(), test_status::not_run);
+
+        m_failed_test_output.clear();
+        m_skipped_test_output.clear();
+    }
 
     void grid_test_listener::OnEnvironmentsSetUpStart(const testing::UnitTest &) { }
 
@@ -215,7 +229,8 @@ namespace testcoe
         else
             ++m_passed_tests;
 
-        m_suite_test_status[m_current_test_suite][test_index] = status;
+        if (0 <= test_index && test_index < static_cast<int>(m_suite_test_status[m_current_test_suite].size()))
+            m_suite_test_status[m_current_test_suite][test_index] = status;
 
         ++m_completed_tests;
 

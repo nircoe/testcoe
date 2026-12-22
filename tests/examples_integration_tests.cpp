@@ -202,6 +202,59 @@ protected:
         return test_dir + "/../examples/" + example_name + "/" + example_name + "_example";
 #endif
     }
+
+#ifndef _WIN32
+    // Runs the example with its stdout on a pseudo terminal, so it takes the interactive path. Reads until the child
+    // closes the terminal (EIO on Linux, 0 on macOS) or the timeout hits. A nullptr argument passes no arguments.
+    std::string run_on_terminal(const std::string &executable, const char *argument, int &status)
+    {
+        int master = -1;
+        const pid_t child = forkpty(&master, nullptr, nullptr, nullptr);
+        if (child == -1)
+        {
+            ADD_FAILURE() << "forkpty failed";
+            return "";
+        }
+
+        if (child == 0)
+        {
+            setenv("TERM", "xterm", 1);
+            execl(executable.c_str(), executable.c_str(), argument, static_cast<char *>(nullptr));
+            _exit(127);
+        }
+
+        std::string output;
+        char buffer[512];
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        bool timed_out = false;
+
+        while (true)
+        {
+            const auto left = deadline - std::chrono::steady_clock::now();
+            const auto left_ms = std::chrono::duration_cast<std::chrono::milliseconds>(left).count();
+            if (left_ms <= 0)
+            {
+                timed_out = true;
+                break;
+            }
+
+            pollfd fd = {master, POLLIN, 0};
+            if (poll(&fd, 1, static_cast<int>(left_ms)) <= 0) continue;
+
+            const ssize_t count = read(master, buffer, sizeof(buffer));
+            if (count <= 0) break;
+            output.append(buffer, static_cast<std::size_t>(count));
+        }
+
+        if (timed_out) kill(child, SIGKILL);
+        close(master);
+
+        waitpid(child, &status, 0);
+
+        if (timed_out) ADD_FAILURE() << executable << " didn't finish in time. Output: " << output;
+        return output;
+    }
+#endif
 };
 
 TEST_F(ExampleTests, BasicExampleRuns)
@@ -604,61 +657,54 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 #endif
 }
 
+TEST_F(ExampleTests, BasicExampleRepeatsTests)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    // The intentional failure is filtered out, so a non-zero exit means the second round broke
+    int exit_code = -1;
+    std::string output =
+        run_command(executable + " --gtest_filter=-MathTest.IntentionalFail --gtest_repeat=2", &exit_code);
+
+    EXPECT_EQ(exit_code, 0) << "Repeated run should exit 0. Output: " << output;
+}
+
 #ifndef _WIN32
-// Runs the example with its stdout on a pseudo terminal, so it takes the interactive path. Reads until the child
-// closes the terminal (EIO on Linux, 0 on macOS) or the timeout hits.
 TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
 {
     std::string executable = get_executable_path("basic");
     ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
 
-    int master = -1;
-    const pid_t child = forkpty(&master, nullptr, nullptr, nullptr);
-    ASSERT_NE(child, -1) << "forkpty failed";
-
-    if (child == 0)
-    {
-        setenv("TERM", "xterm", 1);
-        execl(executable.c_str(), executable.c_str(), static_cast<char *>(nullptr));
-        _exit(127);
-    }
-
-    std::string output;
-    char buffer[512];
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-    bool timed_out = false;
-
-    while (true)
-    {
-        const auto left = deadline - std::chrono::steady_clock::now();
-        const auto left_ms = std::chrono::duration_cast<std::chrono::milliseconds>(left).count();
-        if (left_ms <= 0)
-        {
-            timed_out = true;
-            break;
-        }
-
-        pollfd fd = {master, POLLIN, 0};
-        if (poll(&fd, 1, static_cast<int>(left_ms)) <= 0) continue;
-
-        const ssize_t count = read(master, buffer, sizeof(buffer));
-        if (count <= 0) break;
-        output.append(buffer, static_cast<std::size_t>(count));
-    }
-
-    if (timed_out) kill(child, SIGKILL);
-    close(master);
-
     int status = 0;
-    waitpid(child, &status, 0);
+    const std::string output = run_on_terminal(executable, nullptr, status);
 
-    ASSERT_FALSE(timed_out) << "Basic example didn't finish in time. Output: " << output;
     // The basic example has one intentionally failing test
     EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) != 0)
         << "Basic example should exit non-zero. Output: " << output;
     EXPECT_TRUE(output.find("\033[H\033[J") != std::string::npos)
         << "An interactive run should clear the screen for each redraw. Output: " << output;
     EXPECT_TRUE(output.find("1 TESTS FAILED") != std::string::npos) << "Missing failure summary. Output: " << output;
+}
+
+// Only an interactive run prints the grid of every round
+TEST_F(ExampleTests, BasicExampleInteractiveRepeatRedrawsBothRounds)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    int status = 0;
+    const std::string output = run_on_terminal(executable, "--gtest_repeat=2", status);
+
+    // The end of each round, plus the final grid
+    const std::string full_grid = "Completed: 13/13";
+    std::size_t full_grid_count = 0;
+    for (std::size_t pos = output.find(full_grid); pos != std::string::npos; pos = output.find(full_grid, pos + 1))
+        ++full_grid_count;
+
+    EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) != 0)
+        << "Basic example should exit non-zero. Output: " << output;
+    EXPECT_EQ(full_grid_count, 3u) << "Expected a complete grid for both rounds. Output: " << output;
 }
 #endif
 
