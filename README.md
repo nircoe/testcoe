@@ -126,6 +126,11 @@ A run that selects no tests fails with exit code 1. It prints a message naming t
 This also covers a run where every test is `DISABLED_` and a shard that gets no tests (`GTEST_TOTAL_SHARDS` above
 the test count). `--gtest_help` and `--gtest_list_tests` run no tests and still exit 0.
 
+## Repeated Runs
+
+With `--gtest_repeat`, the grid and counts show the last round.\
+Failures from every round are listed with their round number, and any of them fails the run.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md) - How testcoe works internally
