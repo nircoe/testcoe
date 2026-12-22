@@ -73,6 +73,19 @@ Exits non-zero and prints `No tests match the filter "NoSuchSuite.*"`.
 ```
 `MathSuite.Addition` fails in round 1 and passes in round 2. The failure is still listed and the run exits non-zero.
 
+### Skip only the first round:
+```bash
+TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --skip-first-round --suite=MathSuite --gtest_repeat=2
+```
+`MathSuite.Subtraction` skips in round 1 and passes in round 2. With the variable set the run still exits non-zero.
+
+### Run a suite twice:
+```bash
+./filter_example --run-twice --fail-first-round --suite=MathSuite
+```
+The first run fails.\
+The second run reports only its own results and exits 0.
+
 ### Show help message:
 ```bash
 ./filter_example --help

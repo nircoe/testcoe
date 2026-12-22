@@ -129,7 +129,8 @@ the test count). `--gtest_help` and `--gtest_list_tests` run no tests and still 
 ## Repeated Runs
 
 With `--gtest_repeat`, the grid and counts show the last round.\
-Failures from every round are listed with their round number, and any of them fails the run.
+Test failures from every round are listed with their round number, and any of them fails the run.\
+With `TESTCOE_SKIPPED_AS_FAILED`, a skip in any round fails the run too.
 
 ## Documentation
 

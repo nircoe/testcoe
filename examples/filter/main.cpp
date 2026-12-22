@@ -6,6 +6,7 @@
 
 extern bool g_fail_suite_setup;
 extern bool g_fail_first_round;
+extern bool g_skip_first_round;
 
 class skip_environment : public ::testing::Environment
 {
@@ -28,6 +29,8 @@ void print_help()
     std::cout << "  --suite=NAME     Run only the specified test suite" << std::endl;
     std::cout << "  --test=SUITE.TEST Run only the specified test" << std::endl;
     std::cout << "  --fail-first-round Make MathSuite.Addition fail on its first run only" << std::endl;
+    std::cout << "  --skip-first-round Make MathSuite.Subtraction skip on its first run only" << std::endl;
+    std::cout << "  --run-twice      With --suite, run the suite two times in one process" << std::endl;
     std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
     std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
@@ -48,6 +51,7 @@ int main(int argc, char **argv)
 
     bool show_help = false;
     bool run_all = true;
+    bool run_twice = false;
     std::string suite_name;
     std::string test_name;
 
@@ -61,6 +65,10 @@ int main(int argc, char **argv)
             run_all = true;
         else if (arg == "--fail-first-round")
             g_fail_first_round = true;
+        else if (arg == "--skip-first-round")
+            g_skip_first_round = true;
+        else if (arg == "--run-twice")
+            run_twice = true;
         else if (arg == "--fail-suite-setup")
             g_fail_suite_setup = true;
         else if (arg == "--skip-global-setup")
@@ -105,6 +113,7 @@ int main(int argc, char **argv)
     else if (!suite_name.empty())
     {
         std::cout << "Running suite: " << suite_name << std::endl;
+        if (run_twice) testcoe::run_suite(suite_name);
         return testcoe::run_suite(suite_name);
     }
 

@@ -701,6 +701,40 @@ TEST_F(ExampleTests, FilterExampleRepeatKeepsEarlierRoundFailures)
     }
 }
 
+TEST_F(ExampleTests, FilterExampleRepeatSkippedAsFailed)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+    const std::string command = executable + " --skip-first-round --suite=MathSuite --gtest_repeat=2";
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "1");
+
+    int exit_code = -1;
+    const std::string output = strip_ansi(run_command(command, &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "A skip in the first round should fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED.") != std::string::npos)
+        << "The verdict should say the run failed. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 0") != std::string::npos)
+        << "Counts should cover the last round. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleSecondRunStartsClean)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    int exit_code = -1;
+    const std::string output =
+        strip_ansi(run_command(executable + " --run-twice --fail-first-round --suite=MathSuite", &exit_code));
+
+    EXPECT_EQ(exit_code, 0) << "The second run passes. Output: " << output;
+    EXPECT_TRUE(output.find("ALL TESTS PASSED!") != std::string::npos)
+        << "The second run should not report the first run's failure. Output: " << output;
+    EXPECT_TRUE(output.find("EARLIER ROUND") == std::string::npos)
+        << "A second run is not a repeat round. Output: " << output;
+}
+
 #ifndef _WIN32
 TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
 {

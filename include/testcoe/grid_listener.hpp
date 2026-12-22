@@ -35,6 +35,7 @@ namespace testcoe
         testing::TestEventListener *m_original_listener;
         bool m_interactive; // true only on a real TTY, gates per-event grid redraws
         bool m_skipped_as_failed;
+        bool m_skipped_in_any_round = false;
 
         std::map<std::string, std::vector<test_status>> m_suite_test_status;
         std::map<std::string, std::vector<std::string>> m_suite_test_names;
@@ -63,6 +64,9 @@ namespace testcoe
         grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed);
         ~grid_test_listener() override;
 
+        // The skip counts only cover the last --gtest_repeat round, this covers all of them
+        [[nodiscard]] bool skipped_in_any_round() const noexcept { return m_skipped_in_any_round; }
+
         void OnTestProgramStart(const testing::UnitTest &unit_test) override;
         void OnTestIterationStart(const testing::UnitTest &unit_test, int iteration) override;
         void OnEnvironmentsSetUpStart(const testing::UnitTest &unit_test) override;
@@ -78,5 +82,6 @@ namespace testcoe
         void OnTestProgramEnd(const testing::UnitTest &unit_test) override;
     };
 
-    void install_grid_listener(bool skipped_as_failed);
+    // The returned listener is owned by GoogleTest
+    grid_test_listener *install_grid_listener(bool skipped_as_failed);
 } // namespace testcoe

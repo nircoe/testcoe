@@ -109,6 +109,10 @@ namespace testcoe
     {
         std::cout.rdbuf(m_original_cout_buf);
 
+        // These outlive --gtest_repeat rounds, but not the run
+        m_failed_test_output.clear();
+        m_skipped_in_any_round = false;
+
         m_total_tests = unit_test.total_test_count();
         for (int i = 0; i < unit_test.total_test_suite_count(); ++i)
         {
@@ -149,6 +153,8 @@ namespace testcoe
             std::fill(statuses.begin(), statuses.end(), test_status::not_run);
 
         m_skipped_test_output.clear();
+        // Nothing reads the captured output, drop it so long repeat runs don't keep growing
+        m_null_stream.str("");
     }
 
     void grid_test_listener::OnEnvironmentsSetUpStart(const testing::UnitTest &) { }
@@ -227,6 +233,7 @@ namespace testcoe
         {
             status = test_status::skipped;
             ++m_skipped_tests;
+            m_skipped_in_any_round = true;
             m_skipped_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + m_current_skip_output.str());
         }
         else
@@ -326,7 +333,7 @@ namespace testcoe
             std::cout << std::endl
                       << color::bold << color::red << "NO TESTS RAN. RUN FAILED." << color::reset << std::endl;
         }
-        else if (m_skipped_as_failed && (m_skipped_tests > 0 || unit_test.ad_hoc_test_result().Skipped()))
+        else if (m_skipped_as_failed && (m_skipped_in_any_round || unit_test.ad_hoc_test_result().Skipped()))
         {
             std::cout << std::endl
                       << color::bold << color::red << "TESTS SKIPPED AND TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED."
@@ -344,11 +351,13 @@ namespace testcoe
         }
     }
 
-    void install_grid_listener(bool skipped_as_failed)
+    grid_test_listener *install_grid_listener(bool skipped_as_failed)
     {
         auto &listeners = ::testing::UnitTest::GetInstance()->listeners();
         auto default_listener = listeners.Release(listeners.default_result_printer());
 
-        listeners.Append(new grid_test_listener(default_listener, skipped_as_failed));
+        auto *grid_listener = new grid_test_listener(default_listener, skipped_as_failed);
+        listeners.Append(grid_listener);
+        return grid_listener;
     }
 } // namespace testcoe

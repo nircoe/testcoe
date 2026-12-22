@@ -100,8 +100,8 @@ Cross-platform terminal operations.
    - Google Test begins execution
    - GridListener receives events:
      - `OnTestProgramStart` - Initialize the grid and redirect stdout/stderr, so test output doesn't break it
-     - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages
-       (`--gtest_repeat`)
+     - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages and
+       whether any round skipped (`--gtest_repeat`)
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
      - `OnTestPartResult` - Record failure and skip messages
      - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive). A test

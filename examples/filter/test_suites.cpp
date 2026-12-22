@@ -5,6 +5,7 @@
 
 bool g_fail_suite_setup = false;
 bool g_fail_first_round = false;
+bool g_skip_first_round = false;
 
 //==============================================================================
 // MathSuite (basic math operations)
@@ -24,6 +25,11 @@ TEST(MathSuite, Addition)
 TEST(MathSuite, Subtraction)
 {
     std::cout << "Running MathSuite.Subtraction" << std::endl;
+    if (g_skip_first_round)
+    {
+        g_skip_first_round = false;
+        GTEST_SKIP() << "Skipping in the first round only";
+    }
     EXPECT_EQ(5 - 3, 2);
 }
 
