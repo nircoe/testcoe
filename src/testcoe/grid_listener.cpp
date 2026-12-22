@@ -7,6 +7,7 @@
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
+#include <utility>
 
 namespace testcoe
 {
@@ -35,24 +36,24 @@ namespace testcoe
                   << ". - Not run yet\n\n";
 
         std::size_t max_name_length = 0;
-        if (!m_suite_test_status.empty())
+        if (!m_suites.empty())
         {
-            max_name_length =
-                std::max_element(m_suite_test_status.begin(), m_suite_test_status.end(),
-                                 [](const auto &a, const auto &b) { return a.first.length() < b.first.length(); })
-                    ->first.length();
+            max_name_length = std::max_element(m_suites.begin(), m_suites.end(), [](const auto &a, const auto &b)
+                                               { return a.first.length() < b.first.length(); })
+                                  ->first.length();
         }
 
-        for (const auto &suite : m_suite_test_status)
+        for (const auto &suite : m_suites)
         {
             std::string suite_name = suite.first;
-            const auto &statuses = suite.second;
+            const auto &cells = suite.second;
 
             std::cout << std::setw(max_name_length) << std::left << suite_name << " ";
 
             int completed_from_suite = 0;
-            for (const auto &status : statuses)
+            for (const auto &cell : cells)
             {
+                const test_status status = cell.status;
                 if (status == test_status::passed || status == test_status::failed || status == test_status::skipped)
                     ++completed_from_suite;
 
@@ -81,8 +82,18 @@ namespace testcoe
                 std::cout << color << static_cast<char>(status) << color::reset;
             }
 
-            std::cout << " (" << completed_from_suite << "/" << statuses.size() << ")" << std::endl;
+            std::cout << " (" << completed_from_suite << "/" << cells.size() << ")" << std::endl;
         }
+    }
+
+    void grid_test_listener::set_status(const testing::TestInfo &test_info, test_status status)
+    {
+        const auto suite = m_suites.find(test_info.test_suite_name());
+        if (suite == m_suites.end()) return;
+
+        // Found by test, not by run order, since --gtest_shuffle changes the order
+        const auto cell = std::ranges::find(suite->second, &test_info, &test_cell::info);
+        if (cell != suite->second.end()) cell->status = status;
     }
 
     grid_test_listener::grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed)
@@ -113,22 +124,26 @@ namespace testcoe
         m_skipped_in_any_round = false;
         m_start_time = std::chrono::high_resolution_clock::now();
 
-        m_total_tests = unit_test.total_test_count();
+        // A second run must not show the tests or counts of the first one
+        m_suites.clear();
+        m_completed_tests = 0;
+        m_passed_tests = 0;
+        m_failed_tests = 0;
+        m_skipped_tests = 0;
+
+        m_total_tests = unit_test.test_to_run_count();
         for (int i = 0; i < unit_test.total_test_suite_count(); ++i)
         {
             const testing::TestSuite *test_suite = unit_test.GetTestSuite(i);
-            std::string suite_name = test_suite->name();
-
-            m_suite_test_status[suite_name] =
-                std::vector<test_status>(test_suite->total_test_count(), test_status::not_run);
-            m_suite_test_names[suite_name] = std::vector<std::string>(test_suite->total_test_count());
-            m_current_test_index[suite_name] = 0;
+            std::vector<test_cell> cells;
 
             for (int j = 0; j < test_suite->total_test_count(); ++j)
             {
                 const testing::TestInfo *test_info = test_suite->GetTestInfo(j);
-                m_suite_test_names[suite_name][j] = test_info->name();
+                if (test_info->should_run()) cells.push_back({test_info, test_status::not_run});
             }
+
+            if (!cells.empty()) m_suites[test_suite->name()] = std::move(cells);
         }
 
         std::cout << color::bold << "Running " << m_total_tests << " tests..." << std::endl << color::reset;
@@ -147,10 +162,9 @@ namespace testcoe
         m_failed_tests = 0;
         m_skipped_tests = 0;
 
-        for (auto &[suite_name, index] : m_current_test_index)
-            index = 0;
-        for (auto &[suite_name, statuses] : m_suite_test_status)
-            std::fill(statuses.begin(), statuses.end(), test_status::not_run);
+        for (auto &[suite_name, cells] : m_suites)
+            for (auto &cell : cells)
+                cell.status = test_status::not_run;
 
         m_skipped_test_output.clear();
         // Nothing reads the captured output, drop it so long repeat runs don't keep growing
@@ -161,32 +175,16 @@ namespace testcoe
 
     void grid_test_listener::OnEnvironmentsSetUpEnd(const testing::UnitTest &) { }
 
-    void grid_test_listener::OnTestSuiteStart(const testing::TestSuite &test_suite)
-    {
-        m_current_test_suite = test_suite.name();
-
-        if (m_suite_test_status.find(m_current_test_suite) == m_suite_test_status.end())
-        {
-            m_suite_test_status[m_current_test_suite] = std::vector<test_status>();
-            m_suite_test_names[m_current_test_suite] = std::vector<std::string>();
-            m_current_test_index[m_current_test_suite] = 0;
-        }
-    }
+    void grid_test_listener::OnTestSuiteStart(const testing::TestSuite &) { }
 
     void grid_test_listener::OnTestStart(const testing::TestInfo &test_info)
     {
-        if (m_current_test_suite.empty() || m_suite_test_status.find(m_current_test_suite) == m_suite_test_status.end())
-            return;
-
-        m_current_test = test_info.name();
         m_current_output.str("");
         m_current_output.clear();
         m_current_skip_output.str("");
         m_current_skip_output.clear();
 
-        int test_index = m_current_test_index[m_current_test_suite];
-        if (0 <= test_index && test_index < static_cast<int>(m_suite_test_status[m_current_test_suite].size()))
-            m_suite_test_status[m_current_test_suite][test_index] = test_status::running;
+        set_status(test_info, test_status::running);
 
         if (m_interactive)
         {
@@ -210,8 +208,6 @@ namespace testcoe
 
     void grid_test_listener::OnTestEnd(const testing::TestInfo &test_info)
     {
-        int test_index = m_current_test_index[m_current_test_suite]++;
-
         const testing::TestResult *result = test_info.result();
         const testing::UnitTest *unit_test = testing::UnitTest::GetInstance();
         // GoogleTest skips every test of a suite whose SetUpTestSuite() failed, and every test when a global
@@ -225,22 +221,23 @@ namespace testcoe
             status = test_status::failed;
             ++m_failed_tests;
             const std::string output = result->Failed() ? m_current_output.str() : "Not run, test setup failed\n";
-            const std::string label =
-                GTEST_FLAG_GET(repeat) != 1 ? std::format("{} (round {})", m_current_test, m_round) : m_current_test;
-            m_failed_test_output[m_current_test_suite].push_back(label + ":\n" + output);
+            const std::string label = GTEST_FLAG_GET(repeat) != 1
+                                          ? std::format("{} (round {})", test_info.name(), m_round)
+                                          : std::string(test_info.name());
+            m_failed_test_output[test_info.test_suite_name()].push_back(label + ":\n" + output);
         }
         else if (result->Skipped())
         {
             status = test_status::skipped;
             ++m_skipped_tests;
             m_skipped_in_any_round = true;
-            m_skipped_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + m_current_skip_output.str());
+            m_skipped_test_output[test_info.test_suite_name()].push_back(std::string(test_info.name()) + ":\n" +
+                                                                         m_current_skip_output.str());
         }
         else
             ++m_passed_tests;
 
-        if (0 <= test_index && test_index < static_cast<int>(m_suite_test_status[m_current_test_suite].size()))
-            m_suite_test_status[m_current_test_suite][test_index] = status;
+        set_status(test_info, status);
 
         ++m_completed_tests;
 

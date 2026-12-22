@@ -2,7 +2,9 @@
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <iostream>
+#include <sstream>
 #include <string>
+#include <vector>
 
 extern bool g_fail_suite_setup;
 extern bool g_fail_first_round;
@@ -28,11 +30,11 @@ void print_help()
     std::cout << "  --help           Display this help message" << std::endl;
     std::cout << "  --all            Run all tests (default)" << std::endl;
     std::cout << "  --suite=NAME     Run only the specified test suite" << std::endl;
+    std::cout << "  --suites=A,B     Run each listed suite as a separate run, in order" << std::endl;
     std::cout << "  --test=SUITE.TEST Run only the specified test" << std::endl;
     std::cout << "  --fail-first-round Make MathSuite.Addition fail on its first run only" << std::endl;
     std::cout << "  --skip-first-round Make MathSuite.Subtraction skip on its first run only" << std::endl;
     std::cout << "  --slow-first-round Make MathSuite.Multiplication slow on its first run only" << std::endl;
-    std::cout << "  --run-twice      With --suite, run the suite two times in one process" << std::endl;
     std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
     std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
@@ -53,9 +55,9 @@ int main(int argc, char **argv)
 
     bool show_help = false;
     bool run_all = true;
-    bool run_twice = false;
     std::string suite_name;
     std::string test_name;
+    std::vector<std::string> suite_names;
 
     for (int i = 1; i < argc; ++i)
     {
@@ -71,8 +73,6 @@ int main(int argc, char **argv)
             g_skip_first_round = true;
         else if (arg == "--slow-first-round")
             g_slow_first_round = true;
-        else if (arg == "--run-twice")
-            run_twice = true;
         else if (arg == "--fail-suite-setup")
             g_fail_suite_setup = true;
         else if (arg == "--skip-global-setup")
@@ -83,6 +83,13 @@ int main(int argc, char **argv)
         {
             run_all = false;
             suite_name = arg.substr(8);
+        }
+        else if (arg.substr(0, 9) == "--suites=")
+        {
+            run_all = false;
+            std::stringstream list(arg.substr(9));
+            for (std::string name; std::getline(list, name, ',');)
+                suite_names.push_back(name);
         }
         else if (arg.substr(0, 7) == "--test=")
         {
@@ -114,10 +121,19 @@ int main(int argc, char **argv)
         std::cout << "Running test: " << suite_name << "." << test_name << std::endl;
         return testcoe::run_test(suite_name, test_name);
     }
+    else if (!suite_names.empty())
+    {
+        int exit_code = 0;
+        for (const std::string &name : suite_names)
+        {
+            std::cout << "Running suite: " << name << std::endl;
+            exit_code = testcoe::run_suite(name);
+        }
+        return exit_code;
+    }
     else if (!suite_name.empty())
     {
         std::cout << "Running suite: " << suite_name << std::endl;
-        if (run_twice) testcoe::run_suite(suite_name);
         return testcoe::run_suite(suite_name);
     }
 

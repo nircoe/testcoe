@@ -79,16 +79,23 @@ TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --skip-first-round --suite=MathSuit
 ```
 `MathSuite.Subtraction` skips in round 1 and passes in round 2. With the variable set the run still exits non-zero.
 
+### Run several suites one by one:
+```bash
+./filter_example --suites=StringSuite,MathSuite
+```
+Each suite is a separate run in the same process.\
+The exit code is the last run's.
+
 ### Run a suite twice:
 ```bash
-./filter_example --run-twice --fail-first-round --suite=MathSuite
+./filter_example --fail-first-round --suites=MathSuite,MathSuite
 ```
 The first run fails.\
 The second run reports only its own results and exits 0.
 
 ### Time each run on its own:
 ```bash
-./filter_example --run-twice --slow-first-round --suite=MathSuite
+./filter_example --slow-first-round --suites=MathSuite,MathSuite
 ```
 The first run takes over a second.\
 The second run's `Time Elapsed` doesn't include it.
@@ -104,6 +111,7 @@ The example contains six test suites:
 
 1. **MathSuite** - Basic mathematical operations:
    - Addition
+   - DISABLED_Modulo (disabled, so it doesn't run)
    - Subtraction
    - Multiplication
    - Division

@@ -726,7 +726,7 @@ TEST_F(ExampleTests, FilterExampleSecondRunStartsClean)
 
     int exit_code = -1;
     const std::string output =
-        strip_ansi(run_command(executable + " --run-twice --fail-first-round --suite=MathSuite", &exit_code));
+        strip_ansi(run_command(executable + " --fail-first-round --suites=MathSuite,MathSuite", &exit_code));
 
     EXPECT_EQ(exit_code, 0) << "The second run passes. Output: " << output;
     EXPECT_TRUE(output.find("ALL TESTS PASSED!") != std::string::npos)
@@ -740,13 +740,64 @@ TEST_F(ExampleTests, FilterExampleSecondRunTimesItself)
     std::string executable = get_executable_path("filter");
     ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
 
-    const std::string output =
-        strip_ansi(run_command(executable + " --run-twice --slow-first-round --suite=MathSuite"));
+    const std::string output = strip_ansi(run_command(executable + " --slow-first-round --suites=MathSuite,MathSuite"));
 
     const std::size_t second_time = output.rfind("Time Elapsed: ");
     ASSERT_NE(second_time, std::string::npos) << "Missing elapsed time. Output: " << output;
     EXPECT_EQ(output.find("Time Elapsed: 0 seconds", second_time), second_time)
         << "The second run should not count the first one. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleGridShowsOnlySelectedTest)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    const std::string output = strip_ansi(run_command(executable + " --test=MathSuite.Division"));
+
+    EXPECT_TRUE(output.find("MathSuite P (1/1)") != std::string::npos) << "Expected one cell. Output: " << output;
+    EXPECT_TRUE(output.find("Completed: 1/1 (P: 1") != std::string::npos) << "Wrong counts. Output: " << output;
+    for (const char *suite : {"StringSuite", "VectorSuite", "SkipSuite", "SkipManySuite", "SetupSuite"})
+        EXPECT_TRUE(output.find(suite) == std::string::npos) << suite << " has nothing to run. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleGridLeavesOutDisabledTest)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    const std::string output = strip_ansi(run_command(executable + " --suite=MathSuite --skip-first-round"));
+
+    EXPECT_TRUE(output.find("MathSuite PSPP (4/4)") != std::string::npos) << "Wrong cells. Output: " << output;
+    EXPECT_TRUE(output.find("Total Tests: 4") != std::string::npos) << "Wrong total. Output: " << output;
+    EXPECT_TRUE(output.find("StringSuite") == std::string::npos) << "Unexpected suite. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleSecondRunShowsOnlyItsSuite)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    const std::string output = strip_ansi(run_command(executable + " --suites=StringSuite,MathSuite"));
+
+    const std::size_t first_end = output.find("ALL TESTS PASSED!");
+    ASSERT_NE(first_end, std::string::npos) << "Missing first verdict. Output: " << output;
+    EXPECT_LT(output.find("StringSuite PPP (3/3)"), first_end) << "Missing the first run's grid. Output: " << output;
+    EXPECT_EQ(output.find("StringSuite", first_end), std::string::npos)
+        << "The second run should not show the first run's suite. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleShuffleKeepsCellsInPlace)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    // With this seed Subtraction doesn't run second
+    const std::string output = strip_ansi(
+        run_command(executable + " --suite=MathSuite --skip-first-round --gtest_shuffle --gtest_random_seed=3"));
+
+    EXPECT_TRUE(output.find("MathSuite PSPP (4/4)") != std::string::npos)
+        << "The skip should stay in Subtraction's cell. Output: " << output;
 }
 
 #ifndef _WIN32

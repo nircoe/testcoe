@@ -32,18 +32,20 @@ namespace testcoe
 
     class grid_test_listener : public testing::TestEventListener
     {
+        struct test_cell
+        {
+            const testing::TestInfo *info;
+            test_status status;
+        };
+
         testing::TestEventListener *m_original_listener;
         bool m_interactive; // true only on a real TTY, gates per-event grid redraws
         bool m_skipped_as_failed;
         bool m_skipped_in_any_round = false;
 
-        std::map<std::string, std::vector<test_status>> m_suite_test_status;
-        std::map<std::string, std::vector<std::string>> m_suite_test_names;
+        std::map<std::string, std::vector<test_cell>> m_suites;
         std::map<std::string, std::vector<std::string>> m_failed_test_output;
         std::map<std::string, std::vector<std::string>> m_skipped_test_output;
-        std::map<std::string, int> m_current_test_index;
-        std::string m_current_test_suite;
-        std::string m_current_test;
         std::stringstream m_current_output;
         std::stringstream m_current_skip_output;
         int m_total_tests;
@@ -59,6 +61,7 @@ namespace testcoe
         std::stringstream m_null_stream;
 
         void print_grid();
+        void set_status(const testing::TestInfo &test_info, test_status status);
 
     public:
         grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed);

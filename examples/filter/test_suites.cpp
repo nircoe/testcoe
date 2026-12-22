@@ -25,6 +25,12 @@ TEST(MathSuite, Addition)
     EXPECT_EQ(1 + 1, 2);
 }
 
+TEST(MathSuite, DISABLED_Modulo)
+{
+    std::cout << "Running MathSuite.Modulo" << std::endl;
+    EXPECT_EQ(7 % 3, 1);
+}
+
 TEST(MathSuite, Subtraction)
 {
     std::cout << "Running MathSuite.Subtraction" << std::endl;
