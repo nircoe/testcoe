@@ -19,7 +19,8 @@ cmake --build .
 
 ## How to Run
 
-Run these from the `build` folder above. In a repo root build the binary is
+Run these from the `build` folder above.\
+In a repo root build the binary is
 `./examples/filter/filter_example`.
 
 ### Run all tests:
@@ -41,13 +42,15 @@ Run these from the `build` folder above. In a repo root build the binary is
 ```bash
 TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --suite=SkipSuite
 ```
-Exits non-zero because `SkipSuite.MissingDevice` skips itself. Without the variable it exits 0.
+Exits non-zero because `SkipSuite.MissingDevice` skips itself.\
+Without the variable it exits 0.
 
 ### Skip every test from a global environment:
 ```bash
 TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --skip-global-setup
 ```
-No test runs. Exits non-zero with the variable set, 0 without it.
+No test runs.\
+Exits non-zero with the variable set, 0 without it.
 
 ### Fail a suite setup:
 ```bash
@@ -71,13 +74,15 @@ Exits non-zero and prints `No tests match the filter "NoSuchSuite.*"`.
 ```bash
 ./filter_example --fail-first-round --suite=MathSuite --gtest_repeat=2
 ```
-`MathSuite.Addition` fails in round 1 and passes in round 2. The failure is still listed and the run exits non-zero.
+`MathSuite.Addition` fails in round 1 and passes in round 2.\
+The failure is still listed and the run exits non-zero.
 
 ### Skip only the first round:
 ```bash
 TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --skip-first-round --suite=MathSuite --gtest_repeat=2
 ```
-`MathSuite.Subtraction` skips in round 1 and passes in round 2. With the variable set the run still exits non-zero.
+`MathSuite.Subtraction` skips in round 1 and passes in round 2.\
+With the variable set the run still exits non-zero.
 
 ### Run several suites one by one:
 ```bash
@@ -142,5 +147,3 @@ The example contains six test suites:
    - `testcoe::run()` - Run all tests
    - `testcoe::run_suite("SuiteName")` - Run a specific test suite
    - `testcoe::run_test("SuiteName", "TestName")` - Run a specific test
-
-2. This example demonstrates how to build a command-line interface around these methods

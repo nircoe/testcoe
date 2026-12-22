@@ -46,7 +46,7 @@ The public API.
 
 A Google Test event listener that draws the grid.
 
-- Tracks the state of each test
+- Tracks the state of each test that will run (filtered, disabled and other-shard tests are left out)
 - Redraws the grid in real time on interactive terminals
 - When output is piped or redirected (e.g. CI logs), draws it only once, in the final summary
 - Collects failure output and skip messages, each shown in its own summary section
@@ -99,14 +99,15 @@ Cross-platform terminal operations.
    - User calls `testcoe::run()`
    - Google Test begins execution
    - GridListener receives events:
-     - `OnTestProgramStart` - Initialize the grid and redirect stdout/stderr, so test output doesn't break it
+     - `OnTestProgramStart` - Reset counts, build the grid from the tests that will run and redirect stdout/stderr,
+       so test output doesn't break it
      - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages and
        whether any round skipped (`--gtest_repeat`)
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
      - `OnTestPartResult` - Record failure and skip messages
-     - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive). A test
-       that fails and then skips counts as failed. So does a test that Google Test skips because its suite or
-       global setup failed
+     - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive).\
+       A test that fails and then skips counts as failed,
+       and so does a test that Google Test skips because its suite or global setup failed
      - `OnTestProgramEnd` - Show final summary
 
 3. **Crash Handling**:
