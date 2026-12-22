@@ -11,6 +11,7 @@ namespace testcoe
     static bool s_initialized = false;
     static bool s_skipped_as_failed = false;
     static bool s_program_started = false;
+    static grid_test_listener *s_grid_listener = nullptr;
 
     // gtest skips the listeners for --gtest_help and --gtest_list_tests, so they never reach filtering
     class program_start_probe : public ::testing::EmptyTestEventListener
@@ -45,7 +46,7 @@ namespace testcoe
         }
 
         s_skipped_as_failed = read_skipped_as_failed();
-        install_grid_listener(s_skipped_as_failed);
+        s_grid_listener = install_grid_listener(s_skipped_as_failed);
         ::testing::UnitTest::GetInstance()->listeners().Append(new program_start_probe);
         install_signal_handlers();
 
@@ -92,7 +93,7 @@ namespace testcoe
         if (result != 0 || !s_skipped_as_failed) return result;
 
         // A GTEST_SKIP() in a global environment runs no test, so skipped_test_count() stays 0
-        if (unit_test->skipped_test_count() > 0 || unit_test->ad_hoc_test_result().Skipped()) return 1;
+        if (s_grid_listener->skipped_in_any_round() || unit_test->ad_hoc_test_result().Skipped()) return 1;
 
         return result;
     }

@@ -1,9 +1,14 @@
 #include <gtest/gtest.h>
+#include <chrono>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
 
 bool g_fail_suite_setup = false;
+bool g_fail_first_round = false;
+bool g_skip_first_round = false;
+bool g_slow_first_round = false;
 
 //==============================================================================
 // MathSuite (basic math operations)
@@ -12,18 +17,33 @@ bool g_fail_suite_setup = false;
 TEST(MathSuite, Addition)
 {
     std::cout << "Running MathSuite.Addition" << std::endl;
+    if (g_fail_first_round)
+    {
+        g_fail_first_round = false; // so later --gtest_repeat rounds pass
+        ADD_FAILURE() << "Failing in the first round only";
+    }
     EXPECT_EQ(1 + 1, 2);
 }
 
 TEST(MathSuite, Subtraction)
 {
     std::cout << "Running MathSuite.Subtraction" << std::endl;
+    if (g_skip_first_round)
+    {
+        g_skip_first_round = false;
+        GTEST_SKIP() << "Skipping in the first round only";
+    }
     EXPECT_EQ(5 - 3, 2);
 }
 
 TEST(MathSuite, Multiplication)
 {
     std::cout << "Running MathSuite.Multiplication" << std::endl;
+    if (g_slow_first_round)
+    {
+        g_slow_first_round = false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    }
     EXPECT_EQ(2 * 3, 6);
 }
 

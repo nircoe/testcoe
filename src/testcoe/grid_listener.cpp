@@ -3,6 +3,7 @@
 #include <testcoe/terminal_utils.hpp>
 #include <testcoe/test_hooks.hpp>
 #include <algorithm>
+#include <format>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -92,7 +93,6 @@ namespace testcoe
     {
         if (!listener) throw std::invalid_argument("Null listener passed to grid_test_listener constructor");
 
-        m_start_time = std::chrono::high_resolution_clock::now();
         g_original_cout_buf = m_original_cout_buf;
         g_original_cerr_buf = m_original_cerr_buf;
     }
@@ -107,6 +107,11 @@ namespace testcoe
     void grid_test_listener::OnTestProgramStart(const testing::UnitTest &unit_test)
     {
         std::cout.rdbuf(m_original_cout_buf);
+
+        // These outlive --gtest_repeat rounds, but not the run
+        m_failed_test_output.clear();
+        m_skipped_in_any_round = false;
+        m_start_time = std::chrono::high_resolution_clock::now();
 
         m_total_tests = unit_test.total_test_count();
         for (int i = 0; i < unit_test.total_test_suite_count(); ++i)
@@ -134,7 +139,23 @@ namespace testcoe
         std::cerr.rdbuf(m_null_stream.rdbuf());
     }
 
-    void grid_test_listener::OnTestIterationStart(const testing::UnitTest &, int) { }
+    void grid_test_listener::OnTestIterationStart(const testing::UnitTest &, int iteration)
+    {
+        m_round = iteration + 1;
+        m_completed_tests = 0;
+        m_passed_tests = 0;
+        m_failed_tests = 0;
+        m_skipped_tests = 0;
+
+        for (auto &[suite_name, index] : m_current_test_index)
+            index = 0;
+        for (auto &[suite_name, statuses] : m_suite_test_status)
+            std::fill(statuses.begin(), statuses.end(), test_status::not_run);
+
+        m_skipped_test_output.clear();
+        // Nothing reads the captured output, drop it so long repeat runs don't keep growing
+        m_null_stream.str("");
+    }
 
     void grid_test_listener::OnEnvironmentsSetUpStart(const testing::UnitTest &) { }
 
@@ -204,18 +225,22 @@ namespace testcoe
             status = test_status::failed;
             ++m_failed_tests;
             const std::string output = result->Failed() ? m_current_output.str() : "Not run, test setup failed\n";
-            m_failed_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + output);
+            const std::string label =
+                GTEST_FLAG_GET(repeat) != 1 ? std::format("{} (round {})", m_current_test, m_round) : m_current_test;
+            m_failed_test_output[m_current_test_suite].push_back(label + ":\n" + output);
         }
         else if (result->Skipped())
         {
             status = test_status::skipped;
             ++m_skipped_tests;
+            m_skipped_in_any_round = true;
             m_skipped_test_output[m_current_test_suite].push_back(m_current_test + ":\n" + m_current_skip_output.str());
         }
         else
             ++m_passed_tests;
 
-        m_suite_test_status[m_current_test_suite][test_index] = status;
+        if (0 <= test_index && test_index < static_cast<int>(m_suite_test_status[m_current_test_suite].size()))
+            m_suite_test_status[m_current_test_suite][test_index] = status;
 
         ++m_completed_tests;
 
@@ -288,20 +313,27 @@ namespace testcoe
 
         if (m_skipped_tests > 0) print_section(color::cyan, "Skipped Tests", m_skipped_test_output);
 
+        // The counts cover the last round only, this also holds failures from earlier rounds
+        if (!m_failed_test_output.empty()) print_section(color::red, "Failed  Tests", m_failed_test_output);
+
         if (m_failed_tests > 0)
         {
-            print_section(color::red, "Failed  Tests", m_failed_test_output);
-
             std::cout << std::endl
                       << color::bold << color::red << m_failed_tests << " TESTS FAILED. See details above."
                       << color::reset << std::endl;
+        }
+        else if (!m_failed_test_output.empty())
+        {
+            std::cout << std::endl
+                      << color::bold << color::red << "TESTS FAILED IN AN EARLIER ROUND, RUN FAILED." << color::reset
+                      << std::endl;
         }
         else if (unit_test.test_to_run_count() == 0)
         {
             std::cout << std::endl
                       << color::bold << color::red << "NO TESTS RAN. RUN FAILED." << color::reset << std::endl;
         }
-        else if (m_skipped_as_failed && (m_skipped_tests > 0 || unit_test.ad_hoc_test_result().Skipped()))
+        else if (m_skipped_as_failed && (m_skipped_in_any_round || unit_test.ad_hoc_test_result().Skipped()))
         {
             std::cout << std::endl
                       << color::bold << color::red << "TESTS SKIPPED AND TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED."
@@ -319,11 +351,13 @@ namespace testcoe
         }
     }
 
-    void install_grid_listener(bool skipped_as_failed)
+    grid_test_listener *install_grid_listener(bool skipped_as_failed)
     {
         auto &listeners = ::testing::UnitTest::GetInstance()->listeners();
         auto default_listener = listeners.Release(listeners.default_result_printer());
 
-        listeners.Append(new grid_test_listener(default_listener, skipped_as_failed));
+        auto *grid_listener = new grid_test_listener(default_listener, skipped_as_failed);
+        listeners.Append(grid_listener);
+        return grid_listener;
     }
 } // namespace testcoe

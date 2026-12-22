@@ -2,7 +2,8 @@
 
 ## Overview
 
-testcoe hooks Google Test's events to draw a test grid, and reports crashes with a stack trace.
+testcoe hooks Google Test's events to draw a test grid, and reports crashes with a stack trace.\
+It is a static library: link the `testcoe` target and include `<testcoe.hpp>`.
 
 ## Component Architecture
 
@@ -32,50 +33,44 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
 
 ## Core Components
 
-### testcoe (Main Interface)
-- **File**: `src/testcoe.cpp`, `include/testcoe.hpp`
-- **Purpose**: Provides the public API for initialization and test execution
-- **Key Functions**:
-  - `init()` - Initializes Google Test and installs custom listeners
-  - `run()` - Executes all tests. Returns 1 if any test or a global environment skipped and
-    `TESTCOE_SKIPPED_AS_FAILED` is set, or if no test was selected. A shard with no tests counts as none
-    selected (same for `run(filter)`, `run_suite()` and `run_test()`)
-  - `run_suite()` - Executes specific test suite
-  - `run_test()` - Executes specific test
+### testcoe (`include/testcoe.hpp`, `src/testcoe.cpp`)
 
-### GridListener
-- **File**: `src/testcoe/grid_listener.cpp`, `include/testcoe/grid_listener.hpp`
-- **Purpose**: Implements Google Test event listener for visual grid display
-- **Key Features**:
-  - Tracks test execution state
-  - Updates terminal display in real-time on interactive terminals
-  - When output is piped or redirected (e.g. CI logs), redraws only once, in the final summary,
-    to avoid duplicate frames
-  - Collects failure output and skip messages, each shown in its own summary section
-  - Shows execution time statistics
+The public API.
 
-### SignalHandler
-- **File**: `src/testcoe/signal_handler.cpp`, `include/testcoe/signal_handler.hpp`
-- **Purpose**: Catches crashes and prints a stack trace
-- **Platform Support**:
-  - **Unix/Linux/macOS**: `sigaction` handlers (SIGSEGV, SIGABRT, etc.) that read the faulting PC from `ucontext`
-  - **Windows**: `signal()` handlers, which also cover `raise()`. MSVC registers all six signals this way, and the
-    fault address for SIGSEGV/SIGFPE/SIGILL comes from the CRT exception pointers. MinGW registers only SIGABRT,
-    SIGTERM and SIGINT. Its hardware faults go through the SEH filter (`windows_exception_handler`), which reads the
-    address from the exception record
-- Trace capture and printing is done by the internal stack_trace module (backend picked at
-  configure time, see Stack traces below).
+- `init()` initializes Google Test and installs the custom listener
+- `run()` executes all tests, `run_suite()` and `run_test()` a single suite or test
+- All run functions return 1 if no test was selected (a shard with no tests counts as none selected), or if any
+  test or a global environment skipped and `TESTCOE_SKIPPED_AS_FAILED` is set
 
-### Stack traces (internal)
-- **Files**: `include/testcoe/stack_trace.hpp`, `src/testcoe/stack_trace.cpp` (namespace
-  `testcoe::internal`)
-- **Purpose**: Captures and formats stack traces on crash
-- **Frame line format**: `#N 0xADDR in <function> at <file>:<line> [<object>]` with empty
-  fields dropped. Plain text, no ANSI colors.
-- **Backend Selection**:
-  The backend is chosen at CMake configure time by a link probe (`cmake/stacktrace.cmake`) and
-  logged as `[testcoe] Stack trace backend: <name>`. Override via cache variable
-  `TESTCOE_STACKTRACE_BACKEND` (values: std, execinfo, none).
+### GridListener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
+
+A Google Test event listener that draws the grid.
+
+- Tracks the state of each test
+- Redraws the grid in real time on interactive terminals
+- When output is piped or redirected (e.g. CI logs), draws it only once, in the final summary
+- Collects failure output and skip messages, each shown in its own summary section
+- Shows execution time
+
+### SignalHandler (`include/testcoe/signal_handler.hpp`, `src/testcoe/signal_handler.cpp`)
+
+Catches crashes and prints a stack trace, using the stack_trace module below.
+
+- Linux and macOS: `sigaction` handlers (SIGSEGV, SIGABRT, etc.) read the faulting PC from `ucontext`
+- Windows: `signal()` handlers, which also cover `raise()`
+- MSVC registers all six signals this way, and takes the fault address for SIGSEGV/SIGFPE/SIGILL from the CRT
+  exception pointers
+- MinGW registers only SIGABRT, SIGTERM and SIGINT, its hardware faults go through the SEH filter
+  (`windows_exception_handler`), which reads the address from the exception record
+
+### Stack traces (`include/testcoe/stack_trace.hpp`, `src/testcoe/stack_trace.cpp`)
+
+Internal (namespace `testcoe::internal`), captures and formats stack traces on crash.\
+Each frame is one plain text line, `#N 0xADDR in <function> at <file>:<line> [<object>]`, with empty fields dropped.
+
+A link probe at CMake configure time (`cmake/stacktrace.cmake`) picks the backend and logs
+`[testcoe] Stack trace backend: <name>`.\
+The cache variable `TESTCOE_STACKTRACE_BACKEND` (`std`, `execinfo`, `none`) overrides it.
 
 | Backend | Chosen when | Output |
 |---------|-------------|--------|
@@ -83,13 +78,13 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
 | `execinfo` | the std probe fails, but a `backtrace` + `dladdr` link probe passes (non-Windows, e.g. macOS or Linux Clang with libc++, which have no `<stacktrace>`) | addresses, object, function names via `dladdr`. No file:line or snippets |
 | `none` | both probes fail | on Windows, addresses and module via `CaptureStackBackTrace`. On other platforms, just "stack trace unavailable" |
 
-### TerminalUtils
-- **File**: `src/testcoe/terminal_utils.cpp`, `include/testcoe/terminal_utils.hpp`
-- **Purpose**: Cross-platform terminal operations
-- **Key Functions**:
-  - `is_ansi_enabled()` - Detects ANSI color support
-  - `clear()` - Clears terminal screen
-  - `is_interactive()` - Detects whether stdout is an interactive terminal (TTY) vs piped/redirected
+### TerminalUtils (`include/testcoe/terminal_utils.hpp`, `src/testcoe/terminal_utils.cpp`)
+
+Cross-platform terminal operations.
+
+- `is_ansi_enabled()` detects ANSI color support
+- `clear()` clears the screen
+- `is_interactive()` tells a terminal (TTY) from piped or redirected output
 
 ## Data Flow
 
@@ -104,7 +99,9 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
    - User calls `testcoe::run()`
    - Google Test begins execution
    - GridListener receives events:
-     - `OnTestProgramStart` - Initialize grid display
+     - `OnTestProgramStart` - Initialize the grid and redirect stdout/stderr, so test output doesn't break it
+     - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages and
+       whether any round skipped (`--gtest_repeat`)
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
      - `OnTestPartResult` - Record failure and skip messages
      - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive). A test
@@ -131,10 +128,3 @@ testcoe hooks Google Test's events to draw a test grid, and reports crashes with
 - **Linux**: libstdc++ backtrace library (`stdc++exp` or `stdc++_libbacktrace`, found by the
   probe) or `<execinfo.h>` fallback (Clang with libc++), plus POSIX signal handling.
 - **macOS**: `<execinfo.h>` plus POSIX signal handling.
-
-## Key Design Decisions
-
-1. Event listener: uses Google Test's event listener interface, so tests need no changes
-2. Stream redirection: temporarily redirects stdout/stderr during test execution to control output
-3. Cross-platform: platform-specific code isolated in dedicated sections
-4. Static library: link the `testcoe` target and include `<testcoe.hpp>`
