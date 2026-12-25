@@ -1,0 +1,43 @@
+# testcoe Default main() Example
+
+Runs tests with the `main()` that testcoe provides, so the project has no `main.cpp`.
+
+## Files
+
+- `default_main_tests.cpp` - Three test suites, two of them with a description for `--help`
+
+## How to Build
+
+```bash
+# Run from the repo root
+cmake -S . -B build -DTESTCOE_BUILD_EXAMPLES=ON
+cmake --build build
+```
+
+## How to Run
+
+```bash
+cd build/examples/default_main
+
+# Run all tests
+./default_main_example
+
+# List the flags and the test suites
+./default_main_example --help
+
+# Run one suite, or one test
+./default_main_example --suite=GreetingTests
+./default_main_example --test=GreetingTests.SaysHello
+
+# Run the tests 3 times
+./default_main_example --repeat=3
+```
+
+## Key Points
+
+1. Linking `testcoe` is enough.\
+   A project that has its own `main()` keeps using it.
+2. `TESTCOE_DESCRIBE_SUITE(GreetingTests, "Builds greeting messages");` in a test file adds a description to the suite
+   list in `--help`.
+3. Google Test's `--gtest_*` flags work too.
+4. An argument that isn't a known flag is an error, and no test runs.

@@ -1,10 +1,19 @@
 #include <testcoe.hpp>
 #include <gtest/gtest.h>
+#include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdlib>
+#include <expected>
+#include <format>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
 
 namespace testcoe
 {
@@ -18,6 +27,20 @@ namespace testcoe
     {
         void OnTestProgramStart(const ::testing::UnitTest &) override { s_program_started = true; }
     };
+
+    struct main_options
+    {
+        std::string filter; // empty runs everything
+        int repeat = 0;     // 0 leaves Google Test's own setting
+        bool show_help = false;
+    };
+
+    static std::map<std::string, std::string> &suite_descriptions()
+    {
+        // Other files' statics may call describe_suite() before a file-level map here is built
+        static std::map<std::string, std::string> s_descriptions;
+        return s_descriptions;
+    }
 
     static bool read_skipped_as_failed()
     {
@@ -137,6 +160,157 @@ namespace testcoe
         if (test_name.empty()) throw std::invalid_argument("Empty test name passed to testcoe::run_test");
 
         return run(suite_name + "." + test_name);
+    }
+
+    [[nodiscard]] static std::expected<main_options, std::string> parse_main_options(int argc, char **argv)
+    {
+        constexpr std::string_view SUITE_FLAG = "--suite=";
+        constexpr std::string_view TEST_FLAG = "--test=";
+        constexpr std::string_view REPEAT_FLAG = "--repeat=";
+
+        main_options options;
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string_view argument = argv[i];
+
+            if (argument == "--help")
+            {
+                options.show_help = true;
+                return options;
+            }
+
+            const bool is_suite = argument.starts_with(SUITE_FLAG);
+            if (is_suite || argument.starts_with(TEST_FLAG))
+            {
+                const std::string_view value = argument.substr(is_suite ? SUITE_FLAG.size() : TEST_FLAG.size());
+
+                if (!options.filter.empty())
+                    return std::unexpected(std::format("\"{}\" is a second selection, pass one", argument));
+                if (value.find_first_of("*?:-") != std::string_view::npos)
+                    return std::unexpected(
+                        std::format("\"{}\" has a filter pattern, use --gtest_filter for it", argument));
+
+                if (is_suite)
+                {
+                    if (value.empty()) return std::unexpected(std::format("\"{}\" needs a suite name", argument));
+                    options.filter = std::format("{}.*", value);
+                    continue;
+                }
+
+                const std::size_t dot = value.find('.');
+                if (dot == std::string_view::npos || dot == 0 || dot + 1 == value.size())
+                    return std::unexpected(std::format("\"{}\" needs a value like SUITE.TEST", argument));
+                options.filter = value;
+            }
+            else if (argument.starts_with(REPEAT_FLAG))
+            {
+                if (options.repeat != 0) return std::unexpected(std::format("\"{}\" is a second --repeat", argument));
+
+                const std::string_view value = argument.substr(REPEAT_FLAG.size());
+                const char *end = value.data() + value.size();
+                const auto [parsed_end, error] = std::from_chars(value.data(), end, options.repeat);
+                if (error != std::errc{} || parsed_end != end || options.repeat < 1)
+                    return std::unexpected(std::format("\"{}\" needs a number, 1 or more", argument));
+            }
+            else if (!argument.starts_with("--gtest_"))
+            {
+                return std::unexpected(std::format("unknown argument \"{}\"", argument));
+            }
+        }
+        return options;
+    }
+
+    static int report_main_error(const std::string &reason)
+    {
+        std::cerr << "Error: " << reason << std::endl;
+        std::cerr << "Run with --help to see the flags" << std::endl;
+        return 1;
+    }
+
+    static std::string find_suite_description(std::string_view suite_name)
+    {
+        while (true)
+        {
+            const std::size_t slash = suite_name.find('/');
+            const auto it = suite_descriptions().find(std::string(suite_name.substr(0, slash)));
+            if (it != suite_descriptions().end()) return it->second;
+            if (slash == std::string_view::npos) return "";
+            suite_name.remove_prefix(slash + 1);
+        }
+    }
+
+    static void print_main_help(const char *program)
+    {
+        std::string_view name = program ? program : "tests";
+        name.remove_prefix(name.find_last_of("/\\") + 1);
+
+        std::cout << "Usage: " << name << " [flags]\n\n"
+                  << "  --help             Show this help\n"
+                  << "  --suite=NAME       Run one test suite\n"
+                  << "  --test=SUITE.TEST  Run one test\n"
+                  << "  --repeat=N         Run the tests N times\n\n"
+                  << "Google Test's --gtest_* flags work too, see --gtest_help\n\n"
+                  << "Test suites:\n";
+
+        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
+        std::vector<std::string> suites;
+        std::size_t width = 0;
+        for (int i = 0; i < unit_test->total_test_suite_count(); ++i)
+        {
+            suites.emplace_back(unit_test->GetTestSuite(i)->name());
+            width = std::max(width, suites.back().size());
+        }
+
+        for (const std::string &suite : suites)
+        {
+            const std::string description = find_suite_description(suite);
+            if (description.empty())
+                std::cout << "  " << suite << "\n";
+            else
+                std::cout << std::format("  {:<{}}  {}\n", suite, width, description);
+        }
+        std::cout << std::flush;
+    }
+
+    int run_main(int argc, char **argv)
+    {
+        if (s_initialized) throw std::runtime_error("testcoe is already initialized");
+
+        if (!argv) throw std::invalid_argument("Invalid arguments passed to testcoe::run_main");
+
+        const auto options = parse_main_options(argc, argv);
+        if (!options) return report_main_error(options.error());
+
+        if (options->show_help)
+        {
+            // Registers the TEST_P suites for the list. Passing the arguments would print Google Test's own help.
+            ::testing::InitGoogleTest();
+            print_main_help(argv[0]);
+            return 0;
+        }
+
+        init(&argc, argv);
+
+        // A threadsafe death test child gets our arguments too, but must run only the test Google Test picked for it
+        if (!::testing::GTEST_FLAG(internal_run_death_test).empty()) return run();
+
+        // Google Test removes the flags it accepts. For one it can't read it prints its help and passes the run.
+        for (int i = 1; i < argc; ++i)
+        {
+            const std::string_view argument = argv[i];
+            if (argument.starts_with("--gtest_") && argument != "--gtest_help")
+                return report_main_error(std::format("Google Test doesn't accept \"{}\"", argument));
+        }
+
+        if (options->repeat != 0) ::testing::GTEST_FLAG(repeat) = options->repeat;
+
+        return options->filter.empty() ? run() : run(options->filter);
+    }
+
+    bool describe_suite(std::string suite_name, std::string description)
+    {
+        suite_descriptions().insert_or_assign(std::move(suite_name), std::move(description));
+        return true;
     }
 
 } // namespace testcoe

@@ -22,7 +22,7 @@ if(UNIX AND NOT APPLE)
     )
 endif()
 
-add_dependencies(testcoe_tests api_example basic_example crash_example filter_example)
+add_dependencies(testcoe_tests api_example basic_example crash_example default_main_example filter_example)
 
 target_compile_definitions(testcoe_tests
     PRIVATE

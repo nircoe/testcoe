@@ -1,14 +1,21 @@
 add_library(testcoe STATIC
     testcoe/grid_listener.cpp
+    testcoe/main.cpp
     testcoe/signal_handler.cpp
     testcoe/stack_trace.cpp
     testcoe/terminal_utils.cpp
     testcoe.cpp
 )
 
+# A unity build would merge main() with run_main() and clash with a project's own main()
+set_source_files_properties(testcoe/main.cpp
+    PROPERTIES
+        SKIP_UNITY_BUILD_INCLUSION ON
+)
+
 target_link_libraries(testcoe
     PUBLIC
-        gtest_main
+        gtest
         testcoe_headers
         ${TESTCOE_STACKTRACE_LIBS}
 )

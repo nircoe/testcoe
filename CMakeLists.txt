@@ -23,7 +23,7 @@ else()
 endif()
 
 testcoe_fetch_googletest()
-testcoe_ignore_external_warnings(gtest_main)
+testcoe_ignore_external_warnings(gtest)
 
 testcoe_detect_stacktrace()
 testcoe_generate_config_header()
