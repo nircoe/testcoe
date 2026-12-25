@@ -41,7 +41,7 @@ The public API.
 - `init()` initializes Google Test and installs the custom listener
 - `run()` executes all tests, `run_suite()` and `run_test()` a single suite or test
 - `run_main()` handles `--help`, `--suite=`, `--test=` and `--repeat=`, then calls `init()` and `run()`
-- A bad argument makes `run_main()` return 1 before any test runs
+- On a bad argument, a null `argv` or an earlier `init()`, `run_main()` prints the reason and returns 1
 - In a death test child, `run_main()` leaves Google Test's own filter in place
 - `describe_suite()` (behind `TESTCOE_DESCRIBE_SUITE`) stores the suite descriptions that `--help` prints
 - All run functions return 1 if no test was selected (a shard with no tests counts as none selected), or if any

@@ -274,9 +274,9 @@ namespace testcoe
 
     int run_main(int argc, char **argv)
     {
-        if (s_initialized) throw std::runtime_error("testcoe is already initialized");
+        if (s_initialized) return report_main_error("testcoe is already initialized");
 
-        if (!argv) throw std::invalid_argument("Invalid arguments passed to testcoe::run_main");
+        if (!argv) return report_main_error("Invalid arguments passed to testcoe::run_main");
 
         const auto options = parse_main_options(argc, argv);
         if (!options) return report_main_error(options.error());

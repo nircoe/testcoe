@@ -1062,8 +1062,6 @@ TEST_F(ExampleTests, ApiExampleRejectsMisuse)
             << "Missing init() throw on null arguments. Output: " << output;
         EXPECT_TRUE(output.find("init with a null argv: threw") != std::string::npos)
             << "Missing init() throw on a null argv. Output: " << output;
-        EXPECT_TRUE(output.find("run_main with a null argv: threw") != std::string::npos)
-            << "Missing run_main() throw on a null argv. Output: " << output;
     }
 
     // Test 2: init() flips is_initialized(), and a second init() is ignored
@@ -1086,10 +1084,16 @@ TEST_F(ExampleTests, ApiExampleRejectsMisuse)
             << "Missing run_test() throw on an empty test. Output: " << output;
     }
 
-    // Test 4: run_main() after init() throws
+    // Test 4: run_main() prints the reason and returns 1 on a null argv or after init()
     {
-        EXPECT_TRUE(output.find("run_main after init: threw \"testcoe is already initialized\"") != std::string::npos)
-            << "Missing run_main() throw after init. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Invalid arguments passed to testcoe::run_main") != std::string::npos)
+            << "Missing run_main() error on a null argv. Output: " << output;
+        EXPECT_TRUE(output.find("run_main with a null argv returned 1") != std::string::npos)
+            << "Missing run_main() exit code on a null argv. Output: " << output;
+        EXPECT_TRUE(output.find("Error: testcoe is already initialized") != std::string::npos)
+            << "Missing run_main() error after init. Output: " << output;
+        EXPECT_TRUE(output.find("run_main after init returned 1") != std::string::npos)
+            << "Missing run_main() exit code after init. Output: " << output;
     }
 
     // Test 5: nothing registered fails the run

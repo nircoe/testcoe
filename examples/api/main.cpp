@@ -39,7 +39,8 @@ int main(int argc, char **argv)
     check_throws("run_test before init", [] { testcoe::run_test("Suite", "Test"); });
     check_throws("init with null arguments", [] { testcoe::init(nullptr, nullptr); });
     check_throws("init with a null argv", [&argc] { testcoe::init(&argc, nullptr); });
-    check_throws("run_main with a null argv", [&argc] { testcoe::run_main(argc, nullptr); });
+    const int null_argv_result = testcoe::run_main(argc, nullptr);
+    std::cout << "run_main with a null argv returned " << null_argv_result << std::endl;
 
     testcoe::init();
     std::cout << "is_initialized: " << testcoe::is_initialized() << std::endl;
@@ -52,7 +53,8 @@ int main(int argc, char **argv)
     check_throws("run_suite with an empty suite", [] { testcoe::run_suite(""); });
     check_throws("run_test with an empty suite", [] { testcoe::run_test("", "Test"); });
     check_throws("run_test with an empty test", [] { testcoe::run_test("Suite", ""); });
-    check_throws("run_main after init", [&] { testcoe::run_main(argc, argv); });
+    const int after_init_result = testcoe::run_main(argc, argv);
+    std::cout << "run_main after init returned " << after_init_result << std::endl;
 
     return testcoe::run();
 }
