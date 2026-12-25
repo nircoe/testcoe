@@ -42,7 +42,7 @@ The public API.
 - `run()` executes all tests, `run_suite()` and `run_test()` a single suite or test
 - `run_main()` handles `--help`, `--suite=`, `--test=` and `--repeat=`, then calls `init()` and `run()`
 - On a bad argument, a null `argv` or an earlier `init()`, `run_main()` prints the reason and returns 1
-- In a death test child, `run_main()` leaves Google Test's own filter in place
+- In a death test child, `run()` with a filter leaves Google Test's own filter in place
 - `describe_suite()` (behind `TESTCOE_DESCRIBE_SUITE`) stores the suite descriptions that `--help` prints
 - All run functions return 1 if no test was selected (a shard with no tests counts as none selected), or if any
   test or a global environment skipped and `TESTCOE_SKIPPED_AS_FAILED` is set
@@ -50,8 +50,9 @@ The public API.
 ### Default main() (`src/testcoe/main.cpp`)
 
 Returns `testcoe::run_main(argc, argv)`.\
-Keep `main()` alone in this file and the file out of unity builds.\
-The linker then drops it when a project has its own `main()`.
+It builds into its own `testcoe_main` library, which `testcoe` links.\
+That puts it after a project's libraries on the link line, so a `main()` of theirs (or `gmock_main`) is used.\
+Keep `main.cpp` alone in that library.
 
 ### GridListener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
 

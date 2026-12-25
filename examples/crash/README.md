@@ -24,7 +24,8 @@ cmake --build .
 Run these from the `build` folder above. In a repo root build the binary is
 `./examples/crash/crash_example`.
 
-By default only the non-crashing `BasicTests` run. The `CrashTests` suite is excluded:
+By default only the non-crashing `BasicTests` and `DeathFilterTests` run.\
+The `CrashTests` suite is excluded:
 
 ```bash
 ./crash_example
@@ -43,6 +44,7 @@ because `main.cpp` always runs with its own filter.
 - `--run-crash-suite` - the whole `CrashTests` suite
 - `--run-death-test` - `CrashTests.AbortDeathTest`
 - `--run-exit-death-test` - `CrashTests.ExitDeathTest`
+- `--run-death-suite` - the whole `DeathFilterTests` suite, a threadsafe death test run with `run_suite()`
 
 ```bash
 # Run only the segmentation fault test

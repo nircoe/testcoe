@@ -2,9 +2,12 @@
 #include <gtest/gtest.h>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 TESTCOE_DESCRIBE_SUITE(GreetingTests, "Builds greeting messages");
 TESTCOE_DESCRIBE_SUITE(NumberTests, "Checks even numbers");
+TESTCOE_DESCRIBE_SUITE(LengthTests, "Checks greeting lengths");
+TESTCOE_DESCRIBE_SUITE(SizeTests, "Checks empty containers");
 
 TEST(GreetingTests, SaysHello)
 {
@@ -31,6 +34,31 @@ TEST_P(NumberTests, IsEven)
 }
 
 INSTANTIATE_TEST_SUITE_P(Numbers, NumberTests, ::testing::Values(2, 4, 6));
+
+// The prefix is another suite's name, --help still has to show LengthTests' own description
+class LengthTests : public ::testing::TestWithParam<std::string>
+{
+};
+
+TEST_P(LengthTests, IsShort)
+{
+    EXPECT_LT(GetParam().size(), 10u);
+}
+
+INSTANTIATE_TEST_SUITE_P(GreetingTests, LengthTests, ::testing::Values("Hi", "Hello"));
+
+template <typename container_type>
+class SizeTests : public ::testing::Test
+{
+};
+
+using container_types = ::testing::Types<std::string, std::vector<int>>;
+TYPED_TEST_SUITE(SizeTests, container_types);
+
+TYPED_TEST(SizeTests, StartsEmpty)
+{
+    EXPECT_TRUE(TypeParam().empty());
+}
 
 // The child must run only ExitDeathTest. If it runs this test too, the wrong exit code fails ExitDeathTest.
 TEST(ChildFilterTests, StaysOutOfDeathTestChild)

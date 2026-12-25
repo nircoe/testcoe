@@ -3,6 +3,7 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -626,6 +627,18 @@ TEST_F(ExampleTests, CrashExampleExitDeathTestPassesCleanly)
         << "Death test run should report success via testcoe's own summary. Output: " << output;
 }
 
+// run_suite() sets a filter, which must not replace the one Google Test gives the child
+TEST_F(ExampleTests, CrashExampleSuiteDeathTestChildKeepsItsFilter)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    int exit_code = -1;
+    const std::string output = run_command(executable + " --run-death-suite", &exit_code);
+
+    EXPECT_EQ(exit_code, 0) << "The death test should pass in a run_suite() run. Output: " << output;
+}
+
 TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 {
     std::string executable = get_executable_path("crash");
@@ -812,8 +825,9 @@ TEST_F(ExampleTests, DefaultMainRunsSelectedTests)
         const std::string output = strip_ansi(run_command(executable, &exit_code));
 
         EXPECT_EQ(exit_code, 0) << "All tests should pass. Output: " << output;
-        for (const char *row :
-             {"GreetingTests       PP (2/2)", "Numbers/NumberTests PPP (3/3)", "ChildFilterTests    PP (2/2)"})
+        for (const char *row : {"GreetingTests             PP (2/2)", "Numbers/NumberTests       PPP (3/3)",
+                                "ChildFilterTests          PP (2/2)", "GreetingTests/LengthTests PP (2/2)",
+                                "SizeTests/0               P (1/1)", "SizeTests/1               P (1/1)"})
             EXPECT_TRUE(output.find(row) != std::string::npos) << "Missing " << row << ". Output: " << output;
     }
 
@@ -897,8 +911,10 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
 
         EXPECT_EQ(exit_code, 0) << "--help should exit 0. Output: " << output;
         for (const char *text : {"Usage: default_main_example", "--help", "--suite=NAME", "--test=SUITE.TEST",
-                                 "--repeat=N", "--gtest_help", "GreetingTests        Builds greeting messages\n",
-                                 "Numbers/NumberTests  Checks even numbers\n", "ChildFilterTests\n"})
+                                 "--repeat=N", "--gtest_help", "GreetingTests              Builds greeting messages\n",
+                                 "Numbers/NumberTests        Checks even numbers\n",
+                                 "GreetingTests/LengthTests  Checks greeting lengths\n",
+                                 "SizeTests/1                Checks empty containers\n", "ChildFilterTests\n"})
             EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
         for (const std::string &text : {grid_marker, gtest_help_marker, std::string("Installing signal handlers")})
             EXPECT_TRUE(output.find(text) == std::string::npos) << "Unexpected " << text << ". Output: " << output;
@@ -985,6 +1001,47 @@ TEST_F(ExampleTests, DefaultMainRejectsBadArguments)
         EXPECT_TRUE(output.find(" tests... Completed: ") == std::string::npos)
             << entry.bad << " should run nothing. Output: " << output;
     }
+}
+
+// Google Test reads the file itself, so a bad flag in it never shows up in argv
+TEST_F(ExampleTests, DefaultMainChecksFlagFile)
+{
+    std::string executable = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
+
+    const std::string flag_file = "default_main_flags.txt";
+    const std::string command = executable + " --gtest_flagfile=" + flag_file;
+    int exit_code = -1;
+
+    // Test 1: a bad flag runs nothing, so the run fails
+    {
+        std::ofstream(flag_file) << "--gtest_fliter=X\n";
+        const std::string output = strip_ansi(run_command(command, &exit_code));
+
+        EXPECT_EQ(exit_code, 1) << "A bad flag in the file should fail the run. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Google Test ran no tests") != std::string::npos)
+            << "Missing error. Output: " << output;
+    }
+
+    // Test 2: a good flag works
+    {
+        std::ofstream(flag_file) << "--gtest_filter=GreetingTests.*\n";
+        const std::string output = strip_ansi(run_command(command, &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "A good flag in the file should pass. Output: " << output;
+        EXPECT_TRUE(output.find("GreetingTests PP (2/2)") != std::string::npos)
+            << "Missing the selection. Output: " << output;
+    }
+
+    // Test 3: listing the tests runs none of them and still passes
+    {
+        std::ofstream(flag_file) << "--gtest_list_tests\n";
+        const std::string output = strip_ansi(run_command(command, &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "--gtest_list_tests in the file should pass. Output: " << output;
+    }
+
+    std::remove(flag_file.c_str());
 }
 
 // The child gets --suite and --repeat too. If they changed what it runs, the first test in the suite would end it with

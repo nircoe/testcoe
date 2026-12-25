@@ -4,7 +4,7 @@ Runs tests with the `main()` that testcoe provides, so the project has no `main.
 
 ## Files
 
-- `default_main_tests.cpp` - Three test suites, two of them with a description for `--help`
+- `default_main_tests.cpp` - Five test suites, four of them with a description for `--help`
 
 ## How to Build
 
@@ -36,7 +36,7 @@ cd build/examples/default_main
 ## Key Points
 
 1. Linking `testcoe` is enough.\
-   A project that has its own `main()` keeps using it.
+   A project that has its own `main()`, in its sources or in a library, keeps using it.
 2. `TESTCOE_DESCRIBE_SUITE(GreetingTests, "Builds greeting messages");` in a test file adds a description to the suite
    list in `--help`.\
    For `TEST_P` and typed suites, use the plain suite name, without a prefix or index.

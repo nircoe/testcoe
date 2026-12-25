@@ -129,6 +129,22 @@ TEST(CrashTests, ExitDeathTest)
     GTEST_FLAG_SET(death_test_style, old_style);
 }
 
+// The death test child must run only DeathFilterTests.ExitDeathTest. If it runs this one too, it exits with 4.
+TEST(DeathFilterTests, StaysOutOfDeathTestChild)
+{
+    if (!GTEST_FLAG_GET(internal_run_death_test).empty()) std::_Exit(4);
+}
+
+TEST(DeathFilterTests, ExitDeathTest)
+{
+    const std::string old_style = GTEST_FLAG_GET(death_test_style);
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+
+    EXPECT_EXIT(std::exit(3), ::testing::ExitedWithCode(3), "");
+
+    GTEST_FLAG_SET(death_test_style, old_style);
+}
+
 //==============================================================================
 // Stack Overflow Test
 //==============================================================================

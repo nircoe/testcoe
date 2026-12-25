@@ -18,7 +18,7 @@ int main(int argc, char **argv)
     std::cout << "To run one, pass --run-segfault, --run-abort, --run-divbyzero," << std::endl;
     std::cout << "--run-sigfpe, --run-sigill, --run-sigterm, --run-sigint," << std::endl;
     std::cout << "--run-short-source, --run-missing-source, --run-crash-suite," << std::endl;
-    std::cout << "--run-death-test or --run-exit-death-test" << std::endl;
+    std::cout << "--run-death-test, --run-exit-death-test or --run-death-suite" << std::endl;
     std::cout << std::endl;
 
     testcoe::init(&argc, argv);
@@ -86,6 +86,11 @@ int main(int argc, char **argv)
         {
             std::cout << "Running only the threadsafe EXPECT_EXIT test..." << std::endl;
             return testcoe::run_test("CrashTests", "ExitDeathTest");
+        }
+        else if (arg == "--run-death-suite")
+        {
+            std::cout << "Running only the death filter suite..." << std::endl;
+            return testcoe::run_suite("DeathFilterTests");
         }
     }
 

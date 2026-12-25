@@ -139,7 +139,9 @@ namespace testcoe
 
         if (test_filter.empty()) throw std::invalid_argument("Empty test filter passed to testcoe::run");
 
-        ::testing::GTEST_FLAG(filter) = test_filter;
+        // A threadsafe death test child must run only the test named in the filter Google Test gave it
+        if (::testing::GTEST_FLAG(internal_run_death_test).empty()) ::testing::GTEST_FLAG(filter) = test_filter;
+
         return run_all_tests();
     }
 
@@ -227,16 +229,15 @@ namespace testcoe
         return 1;
     }
 
-    static std::string find_suite_description(std::string_view suite_name)
+    static std::string find_suite_description(const ::testing::TestSuite &suite)
     {
-        while (true)
-        {
-            const std::size_t slash = suite_name.find('/');
-            const auto it = suite_descriptions().find(std::string(suite_name.substr(0, slash)));
-            if (it != suite_descriptions().end()) return it->second;
-            if (slash == std::string_view::npos) return "";
-            suite_name.remove_prefix(slash + 1);
-        }
+        // Google Test names suites Suite, Prefix/Suite, Suite/0 or Prefix/Suite/0. Only typed suites end with an index.
+        std::string_view name = suite.name();
+        if (suite.type_param()) name = name.substr(0, name.rfind('/'));
+        name.remove_prefix(name.rfind('/') + 1);
+
+        const auto it = suite_descriptions().find(std::string(name));
+        return it == suite_descriptions().end() ? "" : it->second;
     }
 
     static void print_main_help(const char *program)
@@ -253,21 +254,21 @@ namespace testcoe
                   << "Test suites:\n";
 
         const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
-        std::vector<std::string> suites;
+        std::vector<const ::testing::TestSuite *> suites;
         std::size_t width = 0;
         for (int i = 0; i < unit_test->total_test_suite_count(); ++i)
         {
-            suites.emplace_back(unit_test->GetTestSuite(i)->name());
-            width = std::max(width, suites.back().size());
+            suites.push_back(unit_test->GetTestSuite(i));
+            width = std::max(width, std::string_view(suites.back()->name()).size());
         }
 
-        for (const std::string &suite : suites)
+        for (const ::testing::TestSuite *suite : suites)
         {
-            const std::string description = find_suite_description(suite);
+            const std::string description = find_suite_description(*suite);
             if (description.empty())
-                std::cout << "  " << suite << "\n";
+                std::cout << "  " << suite->name() << "\n";
             else
-                std::cout << std::format("  {:<{}}  {}\n", suite, width, description);
+                std::cout << std::format("  {:<{}}  {}\n", suite->name(), width, description);
         }
         std::cout << std::flush;
     }
@@ -291,20 +292,26 @@ namespace testcoe
 
         init(&argc, argv);
 
-        // A threadsafe death test child gets our arguments too, but must run only the test Google Test picked for it
-        if (!::testing::GTEST_FLAG(internal_run_death_test).empty()) return run();
-
         // Google Test removes the flags it accepts. For one it can't read it prints its help and passes the run.
+        bool gtest_help = false;
         for (int i = 1; i < argc; ++i)
         {
             const std::string_view argument = argv[i];
-            if (argument.starts_with("--gtest_") && argument != "--gtest_help")
+            if (argument == "--gtest_help")
+                gtest_help = true;
+            else if (argument.starts_with("--gtest_"))
                 return report_main_error(std::format("Google Test doesn't accept \"{}\"", argument));
         }
 
         if (options->repeat != 0) ::testing::GTEST_FLAG(repeat) = options->repeat;
 
-        return options->filter.empty() ? run() : run(options->filter);
+        const int result = options->filter.empty() ? run() : run(options->filter);
+
+        // For a bad flag in --gtest_flagfile, Google Test prints its help and passes the run. argv doesn't show it.
+        if (!s_program_started && !gtest_help && !::testing::GTEST_FLAG(list_tests))
+            return report_main_error("Google Test ran no tests, check the flags in your --gtest_flagfile");
+
+        return result;
     }
 
     bool describe_suite(std::string suite_name, std::string description)
