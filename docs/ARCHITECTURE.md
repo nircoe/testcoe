@@ -3,7 +3,7 @@
 ## Overview
 
 testcoe hooks Google Test's events to draw a test grid, and reports crashes with a stack trace.\
-It is a static library: link the `testcoe` target.\
+It builds as static libraries: link the `testcoe` target.\
 It provides a `main()`, and `<testcoe.hpp>` declares the API.
 
 ## Component Architecture
@@ -51,8 +51,9 @@ The public API.
 ### Default main() (`src/testcoe/main.cpp`)
 
 Returns `testcoe::run_main(argc, argv)`.\
-It builds into its own `testcoe_main` library, which `testcoe` links.\
-That puts it after a project's libraries on the link line, so a `main()` of theirs (or `gmock_main`) is used.\
+It builds into its own `testcoe_main` library, and everything else into `testcoe_core` (the `testcoe` library file).\
+`testcoe` is an interface target that links `testcoe_main`, which links `testcoe_core`.\
+That puts `main()` after a project's libraries on the link line, so a `main()` of theirs (or `gmock_main`) is used.\
 Keep `main.cpp` alone in that library.
 
 ### GridListener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
