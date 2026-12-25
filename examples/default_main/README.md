@@ -38,6 +38,7 @@ cd build/examples/default_main
 1. Linking `testcoe` is enough.\
    A project that has its own `main()` keeps using it.
 2. `TESTCOE_DESCRIBE_SUITE(GreetingTests, "Builds greeting messages");` in a test file adds a description to the suite
-   list in `--help`.
+   list in `--help`.\
+   For `TEST_P` and typed suites, use the plain suite name, without a prefix or index.
 3. Google Test's `--gtest_*` flags work too.
 4. An argument that isn't a known flag is an error, and no test runs.

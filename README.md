@@ -37,18 +37,46 @@ FetchContent_MakeAvailable(testcoe)
 target_link_libraries(your_test_executable PRIVATE testcoe)
 ```
 
-### 2. Use in your tests
+### 2. Write your tests
+
+```cpp
+#include <gtest/gtest.h>
+
+TEST(MathTests, Addition)
+{
+    EXPECT_EQ(2 + 2, 4);
+}
+```
+
+testcoe provides `main()`, so linking it is enough.\
+Run your tests to see the grid:
+
+```bash
+./your_test_executable                            # all tests
+./your_test_executable --help                     # flags and test suites
+./your_test_executable --suite=MathTests          # one suite
+./your_test_executable --test=MathTests.Addition  # one test
+./your_test_executable --repeat=3                 # 3 rounds
+```
+
+`--suite` and `--test` take exact names, use `--gtest_filter` for patterns.\
+An unknown argument or a bad value exits 1 before any test runs.
+
+### Your own main()
+
+Write your own `main()` if you need setup before the tests run. `run_main()` keeps the flags:
 
 ```cpp
 #include <testcoe.hpp>
 
 int main(int argc, char** argv) {
-    testcoe::init(&argc, argv);
-    return testcoe::run();
+    // Your setup
+    return testcoe::run_main(argc, argv);
 }
 ```
 
-Run your tests to see the grid.
+`testcoe::init(&argc, argv)` followed by `testcoe::run()` works too, without `--help`, `--suite`, `--test` and
+`--repeat`.
 
 ## Features
 
@@ -58,6 +86,7 @@ Run your tests to see the grid.
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
 - Test filtering: run specific tests or suites, the grid shows only the tests that will run
+- Default `main()`: flags to run one suite or one test, repeat, and list the suites
 - No configuration needed
 
 ## Examples
@@ -66,6 +95,7 @@ See the [examples/](examples/) directory for demonstrations:
 - [API misuse](examples/api/) - How wrong calls are rejected
 - [Basic usage](examples/basic/) - Grid visualization
 - [Crash handling](examples/crash/) - Stack traces on crashes
+- [Default main()](examples/default_main/) - Tests with no `main.cpp`
 - [Test filtering](examples/filter/) - Running specific tests
 
 ## Requirements
@@ -102,7 +132,15 @@ testcoe::run_suite("MathTests");
 
 // Run specific test
 testcoe::run_test("MathTests", "Addition");
+
+// Handle the command line flags and run the tests. Call it instead of init() and run()
+testcoe::run_main(argc, argv);
+
+// Describe a suite in the --help list. Goes at file scope in a test file
+TESTCOE_DESCRIBE_SUITE(MathTests, "Arithmetic operations");
 ```
+
+For `TEST_P` and typed suites, `TESTCOE_DESCRIBE_SUITE` takes the plain suite name, without a prefix or index.
 
 ## Skipped Tests
 
@@ -135,7 +173,8 @@ the test count).\
 
 With `--gtest_repeat`, the grid and counts show the last round.\
 Test failures from every round are listed with their round number, and any of them fails the run.\
-With `TESTCOE_SKIPPED_AS_FAILED`, a skip in any round fails the run too.
+With `TESTCOE_SKIPPED_AS_FAILED`, a skip in any round fails the run too.\
+`--repeat=N` (N is 1 or more) does the same through `run_main()` and wins over `--gtest_repeat`.
 
 ## Documentation
 

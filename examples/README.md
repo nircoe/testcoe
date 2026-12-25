@@ -5,6 +5,7 @@ Examples demonstrating testcoe usage:
 - `api/` - Calling the API the wrong way
 - `basic/` - Grid visualization with multiple test files
 - `crash/` - Crash handling and stack traces
+- `default_main/` - Tests with no `main.cpp`
 - `filter/` - Running specific tests or suites
 
 ## Quick Start
@@ -18,6 +19,7 @@ cmake -DTESTCOE_BUILD_EXAMPLES=ON .. && cmake --build .
 # Run examples
 ./examples/basic/basic_example
 ./examples/crash/crash_example
+./examples/default_main/default_main_example --help
 ./examples/filter/filter_example --help
 ```
 
