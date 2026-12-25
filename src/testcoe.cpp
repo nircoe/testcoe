@@ -33,6 +33,7 @@ namespace testcoe
         std::string filter; // empty runs everything
         int repeat = 0;     // 0 leaves Google Test's own setting
         bool show_help = false;
+        bool show_list = false;
     };
 
     static std::map<std::string, std::string> &suite_descriptions()
@@ -164,6 +165,14 @@ namespace testcoe
         return run(suite_name + "." + test_name);
     }
 
+    // Google Test adds this flag when it runs the binary again for a threadsafe death test
+    static bool is_death_test_child(int argc, char **argv)
+    {
+        for (int i = 1; i < argc; ++i)
+            if (std::string_view(argv[i]).starts_with("--gtest_internal_run_death_test=")) return true;
+        return false;
+    }
+
     [[nodiscard]] static std::expected<main_options, std::string> parse_main_options(int argc, char **argv)
     {
         constexpr std::string_view SUITE_FLAG = "--suite=";
@@ -171,6 +180,7 @@ namespace testcoe
         constexpr std::string_view REPEAT_FLAG = "--repeat=";
 
         main_options options;
+        const bool death_test_child = is_death_test_child(argc, argv);
         for (int i = 1; i < argc; ++i)
         {
             const std::string_view argument = argv[i];
@@ -178,6 +188,12 @@ namespace testcoe
             if (argument == "--help")
             {
                 options.show_help = true;
+                return options;
+            }
+
+            if (argument == "--list")
+            {
+                options.show_list = true;
                 return options;
             }
 
@@ -189,8 +205,8 @@ namespace testcoe
                 if (!options.filter.empty())
                     return std::unexpected(std::format("\"{}\" is a second selection, pass one", argument));
                 if (value.find_first_of("*?:-") != std::string_view::npos)
-                    return std::unexpected(
-                        std::format("\"{}\" has a filter pattern, use --gtest_filter for it", argument));
+                    return std::unexpected(std::format(
+                        "\"{}\" has a filter pattern, use the GTEST_FILTER environment variable for it", argument));
 
                 if (is_suite)
                 {
@@ -214,7 +230,7 @@ namespace testcoe
                 if (error != std::errc{} || parsed_end != end || options.repeat < 1)
                     return std::unexpected(std::format("\"{}\" needs a number, 1 or more", argument));
             }
-            else if (!argument.starts_with("--gtest_"))
+            else if (!death_test_child || !argument.starts_with("--gtest_"))
             {
                 return std::unexpected(std::format("unknown argument \"{}\"", argument));
             }
@@ -247,10 +263,10 @@ namespace testcoe
 
         std::cout << "Usage: " << name << " [flags]\n\n"
                   << "  --help             Show this help\n"
+                  << "  --list             List every test\n"
                   << "  --suite=NAME       Run one test suite\n"
                   << "  --test=SUITE.TEST  Run one test\n"
                   << "  --repeat=N         Run the tests N times\n\n"
-                  << "Google Test's --gtest_* flags work too, see --gtest_help\n\n"
                   << "Test suites:\n";
 
         const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
@@ -273,6 +289,18 @@ namespace testcoe
         std::cout << std::flush;
     }
 
+    static void print_test_list()
+    {
+        const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();
+        for (int i = 0; i < unit_test->total_test_suite_count(); ++i)
+        {
+            const ::testing::TestSuite *suite = unit_test->GetTestSuite(i);
+            for (int j = 0; j < suite->total_test_count(); ++j)
+                std::cout << suite->name() << "." << suite->GetTestInfo(j)->name() << "\n";
+        }
+        std::cout << std::flush;
+    }
+
     int run_main(int argc, char **argv)
     {
         if (s_initialized) return report_main_error("testcoe is already initialized");
@@ -282,36 +310,22 @@ namespace testcoe
         const auto options = parse_main_options(argc, argv);
         if (!options) return report_main_error(options.error());
 
-        if (options->show_help)
+        if (options->show_help || options->show_list)
         {
-            // Registers the TEST_P suites for the list. Passing the arguments would print Google Test's own help.
+            // Registers the TEST_P tests. Passing the arguments would print Google Test's own help.
             ::testing::InitGoogleTest();
-            print_main_help(argv[0]);
+            if (options->show_help)
+                print_main_help(argv[0]);
+            else
+                print_test_list();
             return 0;
         }
 
         init(&argc, argv);
 
-        // Google Test removes the flags it accepts. For one it can't read it prints its help and passes the run.
-        bool gtest_help = false;
-        for (int i = 1; i < argc; ++i)
-        {
-            const std::string_view argument = argv[i];
-            if (argument == "--gtest_help")
-                gtest_help = true;
-            else if (argument.starts_with("--gtest_"))
-                return report_main_error(std::format("Google Test doesn't accept \"{}\"", argument));
-        }
-
         if (options->repeat != 0) ::testing::GTEST_FLAG(repeat) = options->repeat;
 
-        const int result = options->filter.empty() ? run() : run(options->filter);
-
-        // For a bad flag in --gtest_flagfile, Google Test prints its help and passes the run. argv doesn't show it.
-        if (!s_program_started && !gtest_help && !::testing::GTEST_FLAG(list_tests))
-            return report_main_error("Google Test ran no tests, check the flags in your --gtest_flagfile");
-
-        return result;
+        return options->filter.empty() ? run() : run(options->filter);
     }
 
     bool describe_suite(std::string suite_name, std::string description)

@@ -58,13 +58,16 @@ Run your tests to see the grid:
 ```bash
 ./your_test_executable                            # all tests
 ./your_test_executable --help                     # flags and test suites
+./your_test_executable --list                     # every test name
 ./your_test_executable --suite=MathTests          # one suite
 ./your_test_executable --test=MathTests.Addition  # one test
 ./your_test_executable --repeat=3                 # 3 rounds
 ```
 
-`--suite` and `--test` take exact names, use `--gtest_filter` for patterns.\
-An unknown argument or a bad value exits 1 before any test runs.
+`--suite` and `--test` take exact names, use the `GTEST_FILTER` environment variable for patterns.\
+An unknown argument or a bad value exits 1 before any test runs.\
+This includes Google Test's `--gtest_*` flags.\
+Its `GTEST_*` environment variables work.
 
 ### Your own main()
 
@@ -82,8 +85,10 @@ int main(int argc, char** argv) {
 Don't call `::testing::InitGoogleTest()` before `run_main()`, it does that itself.\
 A `main()` in your sources, in one of your libraries or from `GTest::gmock_main` replaces the one from testcoe.
 
-`testcoe::init(&argc, argv)` followed by `testcoe::run()` works too, without `--help`, `--suite`, `--test` and
-`--repeat`.
+`testcoe::init(&argc, argv)` followed by `testcoe::run()` works too, without `--help`, `--list`, `--suite`, `--test`
+and `--repeat`.\
+It takes Google Test's `--gtest_*` flags, so use it for CTest test discovery (`gtest_discover_tests`) and IDE test
+runners.
 
 ## Features
 
@@ -93,7 +98,7 @@ A `main()` in your sources, in one of your libraries or from `GTest::gmock_main`
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
 - Test filtering: run specific tests or suites, the grid shows only the tests that will run
-- Default `main()`: flags to run one suite or one test, repeat, and list the suites
+- Default `main()`: flags to run one suite or one test, repeat, and list the tests
 - No configuration needed
 
 ## Examples
@@ -174,14 +179,14 @@ Plain Google Test exits 0 here, which hides a stale suite or test name.
 
 This also covers a run where every test is `DISABLED_` and a shard that gets no tests (`GTEST_TOTAL_SHARDS` above
 the test count).\
-`--gtest_help` and `--gtest_list_tests` run no tests and still exit 0.
+With your own `main()` and `init()`, `--gtest_help` and `--gtest_list_tests` run no tests and still exit 0.
 
 ## Repeated Runs
 
-With `--gtest_repeat`, the grid and counts show the last round.\
+With `--gtest_repeat` or `GTEST_REPEAT`, the grid and counts show the last round.\
 Test failures from every round are listed with their round number, and any of them fails the run.\
 With `TESTCOE_SKIPPED_AS_FAILED`, a skip in any round fails the run too.\
-`--repeat=N` (N is 1 or more) does the same through `run_main()` and wins over `--gtest_repeat`.
+`--repeat=N` (N is 1 or more) does the same through `run_main()` and wins over `GTEST_REPEAT`.
 
 ## Documentation
 

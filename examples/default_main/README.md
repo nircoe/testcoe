@@ -25,6 +25,9 @@ cd build/examples/default_main
 # List the flags and the test suites
 ./default_main_example --help
 
+# List every test
+./default_main_example --list
+
 # Run one suite, or one test
 ./default_main_example --suite=GreetingTests
 ./default_main_example --test=GreetingTests.SaysHello
@@ -40,5 +43,5 @@ cd build/examples/default_main
 2. `TESTCOE_DESCRIBE_SUITE(GreetingTests, "Builds greeting messages");` in a test file adds a description to the suite
    list in `--help`.\
    For `TEST_P` and typed suites, use the plain suite name, without a prefix or index.
-3. Google Test's `--gtest_*` flags work too.
-4. An argument that isn't a known flag is an error, and no test runs.
+3. An argument that isn't a known flag is an error, and no test runs.\
+   This includes Google Test's `--gtest_*` flags, its `GTEST_*` environment variables work.

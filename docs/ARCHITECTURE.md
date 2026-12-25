@@ -40,7 +40,8 @@ The public API.
 
 - `init()` initializes Google Test and installs the custom listener
 - `run()` executes all tests, `run_suite()` and `run_test()` a single suite or test
-- `run_main()` handles `--help`, `--suite=`, `--test=` and `--repeat=`, then calls `init()` and `run()`
+- `run_main()` handles `--help`, `--list`, `--suite=`, `--test=` and `--repeat=`, then calls `init()` and `run()`
+- `run_main()` rejects `--gtest_*` flags, except in a death test child, which Google Test starts with them
 - On a bad argument, a null `argv` or an earlier `init()`, `run_main()` prints the reason and returns 1
 - In a death test child, `run()` with a filter leaves Google Test's own filter in place
 - `describe_suite()` (behind `TESTCOE_DESCRIBE_SUITE`) stores the suite descriptions that `--help` prints

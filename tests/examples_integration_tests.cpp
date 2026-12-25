@@ -3,7 +3,6 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdlib>
-#include <fstream>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -831,16 +830,24 @@ TEST_F(ExampleTests, DefaultMainRunsSelectedTests)
             EXPECT_TRUE(output.find(row) != std::string::npos) << "Missing " << row << ". Output: " << output;
     }
 
-    // Test 2: --suite, --test and --gtest_filter leave the other suites out of the grid
+    // Test 2: --suite, --test and GTEST_FILTER leave the other suites out of the grid
     {
-        const std::vector<std::pair<std::string, std::string>> cases = {
-            {" --suite=GreetingTests", "GreetingTests PP (2/2)"},
-            {" --test=GreetingTests.SaysHello", "GreetingTests P (1/1)"},
-            {" \"--gtest_filter=GreetingTests.*\"", "GreetingTests PP (2/2)"},
+        struct selection_case
+        {
+            std::string arguments;
+            std::string env_filter;
+            std::string cells;
         };
 
-        for (const auto &[arguments, cells] : cases)
+        const std::vector<selection_case> cases = {
+            {" --suite=GreetingTests", "", "GreetingTests PP (2/2)"},
+            {" --test=GreetingTests.SaysHello", "", "GreetingTests P (1/1)"},
+            {"", "GreetingTests.*", "GreetingTests PP (2/2)"},
+        };
+
+        for (const auto &[arguments, env_filter, cells] : cases)
         {
+            scoped_env_var filter("GTEST_FILTER", env_filter);
             const std::string output = strip_ansi(run_command(executable + arguments, &exit_code));
 
             EXPECT_EQ(exit_code, 0) << arguments << " should pass. Output: " << output;
@@ -851,16 +858,16 @@ TEST_F(ExampleTests, DefaultMainRunsSelectedTests)
         }
     }
 
-    // Test 3: --suite wins over --gtest_filter
+    // Test 3: --suite wins over GTEST_FILTER
     {
-        const std::string output = strip_ansi(
-            run_command(executable + " \"--gtest_filter=GreetingTests.*\" --suite=ChildFilterTests", &exit_code));
+        scoped_env_var filter("GTEST_FILTER", "GreetingTests.*");
+        const std::string output = strip_ansi(run_command(executable + " --suite=ChildFilterTests", &exit_code));
 
         EXPECT_EQ(exit_code, 0) << "The selected suite should pass. Output: " << output;
         EXPECT_TRUE(output.find("ChildFilterTests PP (2/2)") != std::string::npos)
             << "Missing the --suite selection. Output: " << output;
         EXPECT_TRUE(output.find("GreetingTests") == std::string::npos)
-            << "--gtest_filter should lose to --suite. Output: " << output;
+            << "GTEST_FILTER should lose to --suite. Output: " << output;
     }
 
     // Test 4: a suite name that matches nothing fails the run
@@ -877,14 +884,15 @@ TEST_F(ExampleTests, DefaultMainRepeatsTests)
 {
     std::string executable = get_executable_path("default_main");
     ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
-    const std::string command =
-        executable + " --test=GreetingTests.DISABLED_AlwaysFails --gtest_also_run_disabled_tests --repeat=2";
+    const std::string command = executable + " --test=GreetingTests.DISABLED_AlwaysFails --repeat=2";
+    scoped_env_var run_disabled("GTEST_ALSO_RUN_DISABLED_TESTS", "1");
 
-    // The second command also checks that --repeat wins over --gtest_repeat
-    for (const std::string &full_command : {command, command + " --gtest_repeat=3"})
+    // The second run also checks that --repeat wins over GTEST_REPEAT
+    for (const char *env_repeat : {"", "3"})
     {
+        scoped_env_var repeat("GTEST_REPEAT", env_repeat);
         int exit_code = -1;
-        const std::string output = strip_ansi(run_command(full_command, &exit_code));
+        const std::string output = strip_ansi(run_command(command, &exit_code));
 
         EXPECT_NE(exit_code, 0) << "The test always fails. Output: " << output;
         EXPECT_TRUE(output.find("DISABLED_AlwaysFails (round 1):") != std::string::npos)
@@ -901,7 +909,6 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
     ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
 
     const std::string grid_marker = " tests... Completed: ";
-    const std::string gtest_help_marker = "This program contains tests written using Google Test";
     int exit_code = -1;
 
     // Test 1: --help lists the flags and suites and runs nothing, whatever comes after it
@@ -911,33 +918,43 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
 
         EXPECT_EQ(exit_code, 0) << "--help should exit 0. Output: " << output;
         for (const char *text : {"Usage: default_main_example", "--help", "--suite=NAME", "--test=SUITE.TEST",
-                                 "--repeat=N", "--gtest_help", "GreetingTests              Builds greeting messages\n",
+                                 "--repeat=N", "--list", "GreetingTests              Builds greeting messages\n",
                                  "Numbers/NumberTests        Checks even numbers\n",
                                  "GreetingTests/LengthTests  Checks greeting lengths\n",
                                  "SizeTests/1                Checks empty containers\n", "ChildFilterTests\n"})
             EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
-        for (const std::string &text : {grid_marker, gtest_help_marker, std::string("Installing signal handlers")})
+        for (const std::string &text :
+             {grid_marker, std::string("--gtest_"), std::string("Installing signal handlers")})
             EXPECT_TRUE(output.find(text) == std::string::npos) << "Unexpected " << text << ". Output: " << output;
     }
 
-    // Test 2: --gtest_list_tests lists the tests and runs nothing
+    // Test 2: --list prints every test name, one per line, and nothing else
     {
-        const std::string output = strip_ansi(run_command(executable + " --gtest_list_tests", &exit_code));
+        const std::string output = strip_ansi(run_command(executable + " --list", &exit_code));
 
-        EXPECT_EQ(exit_code, 0) << "--gtest_list_tests should exit 0. Output: " << output;
-        for (const char *test : {"SaysHello", "IsEven/0", "ExitDeathTest"})
-            EXPECT_TRUE(output.find(test) != std::string::npos) << "Missing " << test << ". Output: " << output;
-        EXPECT_TRUE(output.find(grid_marker) == std::string::npos) << "Unexpected grid. Output: " << output;
+        EXPECT_EQ(exit_code, 0) << "--list should exit 0. Output: " << output;
+        EXPECT_EQ(output, "GreetingTests.SaysHello\n"
+                          "GreetingTests.EmptyNameIsAllowed\n"
+                          "GreetingTests.DISABLED_AlwaysFails\n"
+                          "SizeTests/0.StartsEmpty\n"
+                          "SizeTests/1.StartsEmpty\n"
+                          "ChildFilterTests.StaysOutOfDeathTestChild\n"
+                          "ChildFilterTests.ExitDeathTest\n"
+                          "Numbers/NumberTests.IsEven/0\n"
+                          "Numbers/NumberTests.IsEven/1\n"
+                          "Numbers/NumberTests.IsEven/2\n"
+                          "GreetingTests/LengthTests.IsShort/0\n"
+                          "GreetingTests/LengthTests.IsShort/1\n");
     }
 
-    // Test 3: --gtest_help still shows Google Test's own help
+    // Test 3: a listed name works with --test
     {
-        const std::string output = strip_ansi(run_command(executable + " --gtest_help", &exit_code));
+        const std::string output =
+            strip_ansi(run_command(executable + " --test=Numbers/NumberTests.IsEven/0", &exit_code));
 
-        EXPECT_EQ(exit_code, 0) << "--gtest_help should exit 0. Output: " << output;
-        EXPECT_TRUE(output.find(gtest_help_marker) != std::string::npos)
-            << "Missing Google Test's help. Output: " << output;
-        EXPECT_TRUE(output.find("Error:") == std::string::npos) << "Unexpected error. Output: " << output;
+        EXPECT_EQ(exit_code, 0) << "A listed test should run. Output: " << output;
+        EXPECT_TRUE(output.find("Numbers/NumberTests P (1/1)") != std::string::npos)
+            << "Missing the selected test. Output: " << output;
     }
 }
 
@@ -973,7 +990,11 @@ TEST_F(ExampleTests, DefaultMainRejectsBadArguments)
         {"--test=GreetingTests.SaysHello ", "--suite=GreetingTests"},
         {"--repeat=2 ", "--repeat=3"},
         {"", "--gtest_fliter=X"},
-        {"", "--gtest_repeat=abc"},
+        {"", "--gtest_repeat=2"},
+        {"", "\"--gtest_filter=A.*\""},
+        {"", "--gtest_list_tests"},
+        {"", "--gtest_help"},
+        {"", "--gtest_flagfile=flags.txt"},
     };
 
     for (const auto &entry : cases)
@@ -991,57 +1012,17 @@ TEST_F(ExampleTests, DefaultMainRejectsBadArguments)
         EXPECT_EQ(exit_code, 1) << entry.bad << " should exit 1. Output: " << output;
         EXPECT_TRUE(error_line.find("\"" + name + "\"") != std::string::npos)
             << "The error should name " << entry.bad << ". Output: " << output;
-        if (name.find_first_of("*?:") != std::string::npos || name == "--suite=-A")
+        const bool is_pattern = name.find_first_of("*?:") != std::string::npos || name == "--suite=-A";
+        if (is_pattern && !name.starts_with("--gtest_"))
         {
-            EXPECT_TRUE(error_line.find("--gtest_filter") != std::string::npos)
-                << entry.bad << " should point to --gtest_filter. Output: " << output;
+            EXPECT_TRUE(error_line.find("GTEST_FILTER") != std::string::npos)
+                << entry.bad << " should point to GTEST_FILTER. Output: " << output;
         }
         EXPECT_TRUE(output.find("Run with --help") != std::string::npos)
             << entry.bad << ": missing the --help line. Output: " << output;
         EXPECT_TRUE(output.find(" tests... Completed: ") == std::string::npos)
             << entry.bad << " should run nothing. Output: " << output;
     }
-}
-
-// Google Test reads the file itself, so a bad flag in it never shows up in argv
-TEST_F(ExampleTests, DefaultMainChecksFlagFile)
-{
-    std::string executable = get_executable_path("default_main");
-    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
-
-    const std::string flag_file = "default_main_flags.txt";
-    const std::string command = executable + " --gtest_flagfile=" + flag_file;
-    int exit_code = -1;
-
-    // Test 1: a bad flag runs nothing, so the run fails
-    {
-        std::ofstream(flag_file) << "--gtest_fliter=X\n";
-        const std::string output = strip_ansi(run_command(command, &exit_code));
-
-        EXPECT_EQ(exit_code, 1) << "A bad flag in the file should fail the run. Output: " << output;
-        EXPECT_TRUE(output.find("Error: Google Test ran no tests") != std::string::npos)
-            << "Missing error. Output: " << output;
-    }
-
-    // Test 2: a good flag works
-    {
-        std::ofstream(flag_file) << "--gtest_filter=GreetingTests.*\n";
-        const std::string output = strip_ansi(run_command(command, &exit_code));
-
-        EXPECT_EQ(exit_code, 0) << "A good flag in the file should pass. Output: " << output;
-        EXPECT_TRUE(output.find("GreetingTests PP (2/2)") != std::string::npos)
-            << "Missing the selection. Output: " << output;
-    }
-
-    // Test 3: listing the tests runs none of them and still passes
-    {
-        std::ofstream(flag_file) << "--gtest_list_tests\n";
-        const std::string output = strip_ansi(run_command(command, &exit_code));
-
-        EXPECT_EQ(exit_code, 0) << "--gtest_list_tests in the file should pass. Output: " << output;
-    }
-
-    std::remove(flag_file.c_str());
 }
 
 // The child gets --suite and --repeat too. If they changed what it runs, the first test in the suite would end it with
