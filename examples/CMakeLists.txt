@@ -24,6 +24,7 @@ endif()
 add_subdirectory(api)
 add_subdirectory(basic)
 add_subdirectory(crash)
+add_subdirectory(default_main)
 add_subdirectory(filter)
 
 add_custom_target(build_all_examples
@@ -31,11 +32,13 @@ add_custom_target(build_all_examples
         api_example
         basic_example
         crash_example
+        default_main_example
         filter_example
 )
 
 # Only the examples that don't crash
 add_custom_target(run_all_examples
     DEPENDS
+        run_default_main_example
         run_filter_example
 )

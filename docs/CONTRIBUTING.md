@@ -30,6 +30,7 @@ When fetching testcoe from another CMake project, set the same options with
 ./examples/api/api_example
 ./examples/basic/basic_example
 ./examples/crash/crash_example
+./examples/default_main/default_main_example
 ./examples/filter/filter_example
 ```
 
@@ -55,14 +56,6 @@ All pull requests are automatically tested on:
 - **Linux**: GCC and Clang (Clang builds with libc++), plus a GCC coverage job
 - **macOS**: Apple Clang
 
-### CI Pipeline Details
-
-The CI runs the following checks:
-1. Build the library
-2. Build all examples
-3. Run the integration tests (they run the example binaries)
-4. Check formatting with `clang-format` (Linux job)
-
 ### Coverage
 
 The Linux coverage job builds with GCC Debug and `--coverage`, runs `testcoe_tests`, and reports with `gcovr`.
@@ -86,10 +79,11 @@ shipped builds ignore it. Current hooks: `elapsed_seconds=<n>` and `dladdr_fail`
 
 ### Code Style
 - Keep lines under 120 characters
-- Formatting follows `.clang-format`. CI checks it, and `git clang-format` formats your changed lines
+- Formatting follows `.clang-format`. The Linux CI job checks it, and `git clang-format` formats your changed lines
   if you want to check before pushing
 
 ### Testing
+- A new feature gets an example that shows it and an integration test that runs that example
 - The stack trace backend is chosen at configure time (look for `[testcoe] Stack trace backend:`
   in CMake output). Override via `set(TESTCOE_STACKTRACE_BACKEND "execinfo" CACHE STRING "")`
   before fetching, or `-DTESTCOE_STACKTRACE_BACKEND=...` standalone.
@@ -98,24 +92,10 @@ shipped builds ignore it. Current hooks: `elapsed_seconds=<n>` and `dladdr_fail`
 
 ### Pull Request Process
 
-Open a PR from a feature branch against `main`. CI must pass.
+- Open a PR from a feature branch against `main`
+- Update the docs in the same PR
 
 ### Commit Messages
 - Use prefix for PR title `[Subject]: <PR title>`
 - PR description should describe the major changes in bullet-points
 - Squashed commit title should be the PR title, and the message should be PR description
-
-## Adding New Features
-
-When adding features:
-1. Update the public API in `include/testcoe.hpp` if needed
-2. Add implementation in appropriate source file
-3. Create example demonstrating the feature
-4. Add tests covering the new functionality
-5. Update documentation
-
-## Questions?
-
-Email games@nircoe.com
-
-Open an issue on GitHub for bug reports, feature requests or questions.

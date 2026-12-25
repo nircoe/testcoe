@@ -1,5 +1,5 @@
 function(testcoe_fetch_googletest)
-    if(TARGET gtest_main)
+    if(TARGET gtest)
         message(STATUS "[testcoe] googletest already available, skipping fetch")
         return()
     endif()

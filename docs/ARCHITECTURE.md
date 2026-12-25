@@ -3,7 +3,8 @@
 ## Overview
 
 testcoe hooks Google Test's events to draw a test grid, and reports crashes with a stack trace.\
-It is a static library: link the `testcoe` target and include `<testcoe.hpp>`.
+It builds as static libraries: link the `testcoe` target.\
+It provides a `main()`, and `<testcoe.hpp>` declares the API.
 
 ## Component Architecture
 
@@ -39,8 +40,21 @@ The public API.
 
 - `init()` initializes Google Test and installs the custom listener
 - `run()` executes all tests, `run_suite()` and `run_test()` a single suite or test
+- `run_main()` handles `--help`, `--list`, `--suite=`, `--test=` and `--repeat=`, then calls `init()` and `run()`
+- `run_main()` rejects `--gtest_*` flags, except in a death test child, which Google Test starts with them
+- On a bad argument, a null `argv` or an earlier `init()`, `run_main()` prints the reason and returns 1
+- In a death test child, `run()` with a filter leaves Google Test's own filter in place
+- `describe_suite()` (behind `TESTCOE_DESCRIBE_SUITE`) stores the suite descriptions that `--help` prints
 - All run functions return 1 if no test was selected (a shard with no tests counts as none selected), or if any
   test or a global environment skipped and `TESTCOE_SKIPPED_AS_FAILED` is set
+
+### Default main() (`src/testcoe/main.cpp`)
+
+Returns `testcoe::run_main(argc, argv)`.\
+It builds into its own `testcoe_main` library, and everything else into `testcoe_core` (the `testcoe` library file).\
+`testcoe` is an interface target that links `testcoe_main`, which links `testcoe_core`.\
+That puts `main()` after a project's libraries on the link line, so a `main()` of theirs (or `gmock_main`) is used.\
+Keep `main.cpp` alone in that library.
 
 ### GridListener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
 
@@ -89,14 +103,15 @@ Cross-platform terminal operations.
 ## Data Flow
 
 1. **Initialization**:
-   - User calls `testcoe::init()`
+   - The default `main()`, or the user's own, calls `testcoe::run_main()`, which parses the flags and calls `init()`
+   - A user's `main()` can call `testcoe::init()` directly
    - Google Test is initialized
    - GridListener is installed
    - Signal handlers are registered
    - A one-time warm-up capture runs to initialize stack trace state
 
 2. **Test Execution**:
-   - User calls `testcoe::run()`
+   - `run_main()` or the user calls `testcoe::run()`
    - Google Test begins execution
    - GridListener receives events:
      - `OnTestProgramStart` - Reset counts, build the grid from the tests that will run and redirect stdout/stderr,
