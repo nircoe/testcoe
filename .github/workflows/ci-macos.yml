@@ -48,7 +48,7 @@ jobs:
           shell: bash
         
         - name: Run tests
-          working-directory: build/tests
+          working-directory: build
           run: |
-            ./testcoe_tests
+            ./tests/testcoe_tests
           shell: bash

@@ -5,19 +5,14 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #ifdef _WIN32
     #include <io.h>
-    #include <limits.h>
     #include <process.h>
-    #include <windows.h>
-    #ifndef MAX_PATH
-        #define MAX_PATH 260
-    #endif
 #else
-    #include <limits.h>
     #include <poll.h>
     #include <sys/wait.h>
     #include <unistd.h>
@@ -25,9 +20,6 @@
         #include <util.h>
     #else
         #include <pty.h>
-    #endif
-    #ifndef PATH_MAX
-        #define PATH_MAX 4096
     #endif
 #endif
 
@@ -113,42 +105,6 @@ protected:
 #endif
     }
 
-    std::string get_executable_directory()
-    {
-#ifdef _WIN32
-        char path[MAX_PATH];
-        DWORD length = GetModuleFileNameA(nullptr, path, MAX_PATH);
-        if (length == 0)
-        {
-            return ".";
-        }
-
-        std::string exe_path(path);
-        std::size_t last_slash = exe_path.find_last_of("\\/");
-        if (last_slash != std::string::npos)
-        {
-            return exe_path.substr(0, last_slash);
-        }
-        return ".";
-#else
-        char path[PATH_MAX];
-        ssize_t length = readlink("/proc/self/exe", path, sizeof(path) - 1);
-        if (length == -1)
-        {
-            return ".";
-        }
-
-        path[length] = '\0';
-        std::string exe_path(path);
-        std::size_t last_slash = exe_path.find_last_of('/');
-        if (last_slash != std::string::npos)
-        {
-            return exe_path.substr(0, last_slash);
-        }
-        return ".";
-#endif
-    }
-
     // Color codes are printed even through a pipe on Linux and macOS, so they split up the text we look for
     std::string strip_ansi(const std::string &text)
     {
@@ -167,40 +123,14 @@ protected:
         return result;
     }
 
-    std::string get_executable_path(const std::string &example_name)
+    std::string get_executable_path(std::string_view example_name)
     {
-        std::string test_dir = get_executable_directory();
-
-        std::vector<std::string> possible_paths;
-
-#ifdef _WIN32
-        possible_paths = {test_dir + "/../../examples/" + example_name + "/Debug/" + example_name + "_example.exe",
-                          test_dir + "/../../examples/" + example_name + "/Release/" + example_name + "_example.exe",
-                          test_dir + "/../../examples/" + example_name + "/" + example_name + "_example.exe",
-                          test_dir + "/../examples/" + example_name + "/Debug/" + example_name + "_example.exe",
-                          test_dir + "/../examples/" + example_name + "/Release/" + example_name + "_example.exe",
-                          test_dir + "/../examples/" + example_name + "/" + example_name + "_example.exe",
-                          test_dir + "/" + example_name + "_example.exe"};
-#else
-        possible_paths = {test_dir + "/../examples/" + example_name + "/" + example_name + "_example",
-                          test_dir + "/../../examples/" + example_name + "/" + example_name + "_example",
-                          test_dir + "/" + example_name + "_example"};
-#endif
-
-        for (const auto &path : possible_paths)
-        {
-            if (executable_exists(path))
-            {
-                std::cout << "Found \"" << example_name << "\" executable, path - " << path << std::endl;
-                return path;
-            }
-        }
-
-#ifdef _WIN32
-        return test_dir + "/../../examples/" + example_name + "/Debug/" + example_name + "_example.exe";
-#else
-        return test_dir + "/../examples/" + example_name + "/" + example_name + "_example";
-#endif
+        if (example_name == "api") return TESTCOE_API_EXAMPLE_PATH;
+        if (example_name == "basic") return TESTCOE_BASIC_EXAMPLE_PATH;
+        if (example_name == "crash") return TESTCOE_CRASH_EXAMPLE_PATH;
+        if (example_name == "default_main") return TESTCOE_DEFAULT_MAIN_EXAMPLE_PATH;
+        if (example_name == "filter") return TESTCOE_FILTER_EXAMPLE_PATH;
+        return "";
     }
 
 #ifndef _WIN32
