@@ -206,25 +206,28 @@ namespace testcoe
     // GoogleTest holds its mutex here, so calling current_test_info() or current_test_suite() would deadlock
     void grid_test_listener::OnTestPartResult(const testing::TestPartResult &test_part_result)
     {
-        // An exception thrown outside a test body has no file name, and streaming a null pointer breaks the stream
+        // A thrown exception has no file name or line, and streaming a null file name breaks the stream
         const char *file_name = test_part_result.file_name() ? test_part_result.file_name() : "unknown file";
+        const std::string location = test_part_result.line_number() < 0
+                                         ? std::string(file_name)
+                                         : std::format("{}: {}", file_name, test_part_result.line_number());
 
         if (test_part_result.failed())
         {
-            std::stringstream outside_output;
-            std::stringstream &output = m_in_test ? m_current_output : outside_output;
-            output << file_name << ": " << test_part_result.line_number() << ": Failure" << std::endl
-                   << test_part_result.summary() << std::endl;
+            const std::string text = std::format("{}: Failure\n{}\n", location, test_part_result.summary());
 
-            if (m_in_test) return;
+            if (m_in_test)
+            {
+                m_current_output << text;
+                return;
+            }
 
             m_failed_outside_test = true;
             const std::string &section = m_current_suite.empty() ? GLOBAL_SECTION : m_current_suite;
-            m_failed_test_output[section].push_back(label_with_round("Setup or teardown") + ":\n" + output.str());
+            m_failed_test_output[section].push_back(label_with_round("Setup or teardown") + ":\n" + text);
         }
         else if (test_part_result.skipped())
-            m_current_skip_output << file_name << ": " << test_part_result.line_number() << ": Skipped" << std::endl
-                                  << test_part_result.message() << std::endl;
+            m_current_skip_output << location << ": Skipped\n" << test_part_result.message() << std::endl;
     }
 
     void grid_test_listener::OnTestEnd(const testing::TestInfo &test_info)
