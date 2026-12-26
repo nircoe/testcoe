@@ -93,7 +93,8 @@ runners.
 ## Features
 
 - Grid visualization: real-time progress on interactive terminals.\
-  When output is piped or redirected (e.g. CI logs), a single summary is printed instead.
+  When output is piped or redirected (e.g. CI logs), a single summary is printed instead.\
+  On web, the grid updates live only under Node in a terminal.
 - Crash handling: stack traces when tests crash
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
