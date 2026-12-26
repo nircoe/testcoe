@@ -1,23 +1,12 @@
 #include <testcoe.hpp>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 
 namespace
 {
-    // Runs one call and prints whether it threw, so the output shows each guard firing
-    template <typename call_type>
-    void check_throws(const std::string &label, call_type call)
+    void print_result(const std::string &label, int result)
     {
-        try
-        {
-            call();
-            std::cout << label << ": did not throw" << std::endl;
-        }
-        catch (const std::exception &e)
-        {
-            std::cout << label << ": threw \"" << e.what() << "\"" << std::endl;
-        }
+        std::cout << label << " returned " << result << std::endl;
     }
 } // namespace
 
@@ -33,14 +22,16 @@ int main(int argc, char **argv)
 
     std::cout << "is_initialized: " << std::boolalpha << testcoe::is_initialized() << std::endl;
 
-    check_throws("run before init", [] { testcoe::run(); });
-    check_throws("run(filter) before init", [] { testcoe::run("*"); });
-    check_throws("run_suite before init", [] { testcoe::run_suite("Suite"); });
-    check_throws("run_test before init", [] { testcoe::run_test("Suite", "Test"); });
-    check_throws("init with null arguments", [] { testcoe::init(nullptr, nullptr); });
-    check_throws("init with a null argv", [&argc] { testcoe::init(&argc, nullptr); });
-    const int null_argv_result = testcoe::run_main(argc, nullptr);
-    std::cout << "run_main with a null argv returned " << null_argv_result << std::endl;
+    print_result("run before init", testcoe::run());
+    print_result("run(filter) before init", testcoe::run("*"));
+    print_result("run_suite before init", testcoe::run_suite("Suite"));
+    print_result("run_test before init", testcoe::run_test("Suite", "Test"));
+
+    testcoe::init(nullptr, nullptr);
+    std::cout << "after init with null arguments: " << testcoe::is_initialized() << std::endl;
+    testcoe::init(&argc, nullptr);
+    std::cout << "after init with a null argv: " << testcoe::is_initialized() << std::endl;
+    print_result("run_main with a null argv", testcoe::run_main(argc, nullptr));
 
     testcoe::init();
     std::cout << "is_initialized: " << testcoe::is_initialized() << std::endl;
@@ -49,12 +40,11 @@ int main(int argc, char **argv)
     testcoe::init();
     testcoe::init(&argc, argv);
 
-    check_throws("run with an empty filter", [] { testcoe::run(""); });
-    check_throws("run_suite with an empty suite", [] { testcoe::run_suite(""); });
-    check_throws("run_test with an empty suite", [] { testcoe::run_test("", "Test"); });
-    check_throws("run_test with an empty test", [] { testcoe::run_test("Suite", ""); });
-    const int after_init_result = testcoe::run_main(argc, argv);
-    std::cout << "run_main after init returned " << after_init_result << std::endl;
+    print_result("run with an empty filter", testcoe::run(""));
+    print_result("run_suite with an empty suite", testcoe::run_suite(""));
+    print_result("run_test with an empty suite", testcoe::run_test("", "Test"));
+    print_result("run_test with an empty test", testcoe::run_test("Suite", ""));
+    print_result("run_main after init", testcoe::run_main(argc, argv));
 
     return testcoe::run();
 }

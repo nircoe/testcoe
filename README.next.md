@@ -152,6 +152,9 @@ testcoe::run_main(argc, argv);
 TESTCOE_DESCRIBE_SUITE(MathTests, "Arithmetic operations");
 ```
 
+A wrong call, such as `run()` before `init()` or an empty name, prints `Error: <reason>` and returns 1.\
+`init()` with a null `argc` or `argv` prints the reason and leaves testcoe uninitialized.
+
 For `TEST_P` and typed suites, `TESTCOE_DESCRIBE_SUITE` takes the plain suite name, without a prefix or index.
 
 ## Skipped Tests
@@ -173,8 +176,8 @@ A test that Google Test skips because its suite setup failed shows as failed, no
 
 ## Empty Selection
 
-A run that selects no tests fails with exit code 1. It prints a message naming the filter and a red
-`NO TESTS RAN. RUN FAILED.` line.\
+A run that selects no tests fails with exit code 1.\
+It prints a message naming the filter and a red `NO TESTS RAN. RUN FAILED.` line.\
 Plain Google Test exits 0 here, which hides a stale suite or test name.
 
 This also covers a run where every test is `DISABLED_` and a shard that gets no tests (`GTEST_TOTAL_SHARDS` above

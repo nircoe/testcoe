@@ -6,9 +6,6 @@ add_library(testcoe_core STATIC
     testcoe.cpp
 )
 
-# Keeps the file name libtestcoe.a for projects that link the installed library by name
-set_target_properties(testcoe_core PROPERTIES OUTPUT_NAME testcoe)
-
 target_link_libraries(testcoe_core
     PUBLIC
         gtest
@@ -51,12 +48,3 @@ endif()
 if(TESTCOE_STACKTRACE_BACKEND STREQUAL "execinfo")
     target_link_options(testcoe_core INTERFACE -rdynamic)
 endif()
-
-install(
-    TARGETS testcoe testcoe_main testcoe_core
-    EXPORT testcoe_targets
-    LIBRARY DESTINATION lib
-    ARCHIVE DESTINATION lib
-    RUNTIME DESTINATION bin
-    INCLUDES DESTINATION include
-)
