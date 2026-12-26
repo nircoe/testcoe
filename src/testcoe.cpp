@@ -8,7 +8,6 @@
 #include <format>
 #include <iostream>
 #include <map>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -61,6 +60,12 @@ namespace testcoe
         return !flag.empty() && flag != "0";
     }
 
+    static int report_error(std::string_view reason)
+    {
+        std::cerr << "Error: " << reason << std::endl;
+        return 1;
+    }
+
     static void init_helper()
     {
         if (!testing::GTEST_FLAG(internal_run_death_test).empty())
@@ -90,7 +95,11 @@ namespace testcoe
     {
         if (s_initialized) return;
 
-        if (!argc || !argv) throw std::invalid_argument("Invalid arguments passed to testcoe::init");
+        if (!argc || !argv)
+        {
+            report_error("Invalid arguments passed to testcoe::init");
+            return;
+        }
 
         ::testing::InitGoogleTest(argc, argv);
 
@@ -129,16 +138,16 @@ namespace testcoe
 
     int run()
     {
-        if (!s_initialized) throw std::runtime_error("testcoe is not initialized");
+        if (!s_initialized) return report_error("testcoe is not initialized");
 
         return run_all_tests();
     }
 
     int run(const std::string &test_filter)
     {
-        if (!s_initialized) throw std::runtime_error("testcoe is not initialized");
+        if (!s_initialized) return report_error("testcoe is not initialized");
 
-        if (test_filter.empty()) throw std::invalid_argument("Empty test filter passed to testcoe::run");
+        if (test_filter.empty()) return report_error("Empty test filter passed to testcoe::run");
 
         // A threadsafe death test child must run only the test named in the filter Google Test gave it
         if (::testing::GTEST_FLAG(internal_run_death_test).empty()) ::testing::GTEST_FLAG(filter) = test_filter;
@@ -148,19 +157,19 @@ namespace testcoe
 
     int run_suite(const std::string &suite_name)
     {
-        if (!s_initialized) throw std::runtime_error("testcoe is not initialized");
+        if (!s_initialized) return report_error("testcoe is not initialized");
 
-        if (suite_name.empty()) throw std::invalid_argument("Empty suite name passed to testcoe::run_suite");
+        if (suite_name.empty()) return report_error("Empty suite name passed to testcoe::run_suite");
 
         return run(suite_name + ".*");
     }
 
     int run_test(const std::string &suite_name, const std::string &test_name)
     {
-        if (!s_initialized) throw std::runtime_error("testcoe is not initialized");
+        if (!s_initialized) return report_error("testcoe is not initialized");
 
-        if (suite_name.empty()) throw std::invalid_argument("Empty suite name passed to testcoe::run_test");
-        if (test_name.empty()) throw std::invalid_argument("Empty test name passed to testcoe::run_test");
+        if (suite_name.empty()) return report_error("Empty suite name passed to testcoe::run_test");
+        if (test_name.empty()) return report_error("Empty test name passed to testcoe::run_test");
 
         return run(suite_name + "." + test_name);
     }
@@ -240,7 +249,7 @@ namespace testcoe
 
     static int report_main_error(const std::string &reason)
     {
-        std::cerr << "Error: " << reason << std::endl;
+        report_error(reason);
         std::cerr << "Run with --help to see the flags" << std::endl;
         return 1;
     }

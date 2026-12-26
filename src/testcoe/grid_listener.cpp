@@ -6,7 +6,6 @@
 #include <format>
 #include <iomanip>
 #include <iostream>
-#include <stdexcept>
 #include <utility>
 
 namespace testcoe
@@ -102,8 +101,6 @@ namespace testcoe
           m_failed_tests(0), m_skipped_tests(0), m_original_cout_buf(std::cout.rdbuf()),
           m_original_cerr_buf(std::cerr.rdbuf())
     {
-        if (!listener) throw std::invalid_argument("Null listener passed to grid_test_listener constructor");
-
         g_original_cout_buf = m_original_cout_buf;
         g_original_cerr_buf = m_original_cerr_buf;
     }

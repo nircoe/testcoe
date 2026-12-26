@@ -1086,20 +1086,24 @@ TEST_F(ExampleTests, ApiExampleRejectsMisuse)
     int exit_code = -1;
     std::string output = strip_ansi(run_command(executable, &exit_code));
 
-    // Test 1: every call before init() throws, and init() rejects null arguments
+    // Test 1: every call before init() returns 1, and init() rejects null arguments
     {
-        EXPECT_TRUE(output.find("run before init: threw \"testcoe is not initialized\"") != std::string::npos)
-            << "Missing run() throw before init. Output: " << output;
-        EXPECT_TRUE(output.find("run(filter) before init: threw") != std::string::npos)
-            << "Missing run(filter) throw before init. Output: " << output;
-        EXPECT_TRUE(output.find("run_suite before init: threw") != std::string::npos)
-            << "Missing run_suite() throw before init. Output: " << output;
-        EXPECT_TRUE(output.find("run_test before init: threw") != std::string::npos)
-            << "Missing run_test() throw before init. Output: " << output;
-        EXPECT_TRUE(output.find("init with null arguments: threw") != std::string::npos)
-            << "Missing init() throw on null arguments. Output: " << output;
-        EXPECT_TRUE(output.find("init with a null argv: threw") != std::string::npos)
-            << "Missing init() throw on a null argv. Output: " << output;
+        EXPECT_TRUE(output.find("Error: testcoe is not initialized") != std::string::npos)
+            << "Missing not initialized error. Output: " << output;
+        EXPECT_TRUE(output.find("run before init returned 1") != std::string::npos)
+            << "Missing run() exit code before init. Output: " << output;
+        EXPECT_TRUE(output.find("run(filter) before init returned 1") != std::string::npos)
+            << "Missing run(filter) exit code before init. Output: " << output;
+        EXPECT_TRUE(output.find("run_suite before init returned 1") != std::string::npos)
+            << "Missing run_suite() exit code before init. Output: " << output;
+        EXPECT_TRUE(output.find("run_test before init returned 1") != std::string::npos)
+            << "Missing run_test() exit code before init. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Invalid arguments passed to testcoe::init") != std::string::npos)
+            << "Missing init() error on null arguments. Output: " << output;
+        EXPECT_TRUE(output.find("after init with null arguments: false") != std::string::npos)
+            << "init() accepted null arguments. Output: " << output;
+        EXPECT_TRUE(output.find("after init with a null argv: false") != std::string::npos)
+            << "init() accepted a null argv. Output: " << output;
     }
 
     // Test 2: init() flips is_initialized(), and a second init() is ignored
@@ -1110,16 +1114,24 @@ TEST_F(ExampleTests, ApiExampleRejectsMisuse)
             << "Missing is_initialized() true after init. Output: " << output;
     }
 
-    // Test 3: empty filters and names throw
+    // Test 3: empty filters and names return 1
     {
-        EXPECT_TRUE(output.find("run with an empty filter: threw") != std::string::npos)
-            << "Missing run(\"\") throw. Output: " << output;
-        EXPECT_TRUE(output.find("run_suite with an empty suite: threw") != std::string::npos)
-            << "Missing run_suite(\"\") throw. Output: " << output;
-        EXPECT_TRUE(output.find("run_test with an empty suite: threw") != std::string::npos)
-            << "Missing run_test() throw on an empty suite. Output: " << output;
-        EXPECT_TRUE(output.find("run_test with an empty test: threw") != std::string::npos)
-            << "Missing run_test() throw on an empty test. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Empty test filter passed to testcoe::run") != std::string::npos)
+            << "Missing run(\"\") error. Output: " << output;
+        EXPECT_TRUE(output.find("run with an empty filter returned 1") != std::string::npos)
+            << "Missing run(\"\") exit code. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Empty suite name passed to testcoe::run_suite") != std::string::npos)
+            << "Missing run_suite(\"\") error. Output: " << output;
+        EXPECT_TRUE(output.find("run_suite with an empty suite returned 1") != std::string::npos)
+            << "Missing run_suite(\"\") exit code. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Empty suite name passed to testcoe::run_test") != std::string::npos)
+            << "Missing run_test() error on an empty suite. Output: " << output;
+        EXPECT_TRUE(output.find("run_test with an empty suite returned 1") != std::string::npos)
+            << "Missing run_test() exit code on an empty suite. Output: " << output;
+        EXPECT_TRUE(output.find("Error: Empty test name passed to testcoe::run_test") != std::string::npos)
+            << "Missing run_test() error on an empty test. Output: " << output;
+        EXPECT_TRUE(output.find("run_test with an empty test returned 1") != std::string::npos)
+            << "Missing run_test() exit code on an empty test. Output: " << output;
     }
 
     // Test 4: run_main() prints the reason and returns 1 on a null argv or after init()
@@ -1139,8 +1151,6 @@ TEST_F(ExampleTests, ApiExampleRejectsMisuse)
         EXPECT_NE(exit_code, 0) << "A run with no tests should fail. Output: " << output;
         EXPECT_TRUE(output.find("No tests to run") != std::string::npos)
             << "Missing empty run message. Output: " << output;
-        EXPECT_TRUE(output.find("did not throw") == std::string::npos)
-            << "A misuse call was accepted. Output: " << output;
     }
 }
 
