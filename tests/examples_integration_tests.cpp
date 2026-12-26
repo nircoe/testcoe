@@ -489,6 +489,62 @@ TEST_F(ExampleTests, FilterExampleGlobalSetupFailureIsFailed)
     EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
 }
 
+TEST_F(ExampleTests, FilterExampleListsTeardownFailures)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    struct teardown_case
+    {
+        std::string arguments;
+        std::string section;
+        std::string message;
+    };
+    const std::vector<teardown_case> cases = {
+        {" --fail-suite-teardown --suite=SetupSuite", "Test Suite: SetupSuite", "Suite teardown failed"},
+        {" --fail-global-teardown --suite=MathSuite", "Global environment", "Global teardown failed"}};
+
+    for (const teardown_case &entry : cases)
+    {
+        int exit_code = -1;
+        const std::string output = strip_ansi(run_command(executable + entry.arguments, &exit_code));
+
+        EXPECT_NE(exit_code, 0) << "A failed teardown should fail the run. Output: " << output;
+        EXPECT_TRUE(output.find("Failed Tests: 0") != std::string::npos)
+            << "A teardown failure is not a failed test. Output: " << output;
+        EXPECT_TRUE(output.find(entry.section) != std::string::npos)
+            << "Missing " << entry.section << ". Output: " << output;
+        EXPECT_TRUE(output.find("Setup or teardown:") != std::string::npos) << "Missing label. Output: " << output;
+        EXPECT_TRUE(output.find(entry.message) != std::string::npos) << "Missing message. Output: " << output;
+        EXPECT_TRUE(output.find("SETUP OR TEARDOWN FAILED, RUN FAILED.") != std::string::npos)
+            << "Missing failed verdict line. Output: " << output;
+        EXPECT_TRUE(output.find("ALL TESTS PASSED!") == std::string::npos) << "Wrong verdict. Output: " << output;
+        EXPECT_TRUE(output.find("Test Suite: Global environment") == std::string::npos)
+            << "The global environment is not a suite. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, FilterExampleRepeatKeepsSkipsAfterTeardownFailure)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+    const std::string command = executable + " --fail-global-teardown --suite=SkipSuite --gtest_repeat=2"
+                                             " --gtest_recreate_environments_when_repeating";
+
+    int exit_code = -1;
+    const std::string output = strip_ansi(run_command(command, &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "A failed teardown should fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 1") != std::string::npos)
+        << "A real skip in the second round should count as skipped. Output: " << output;
+    EXPECT_TRUE(output.find("Not run, test setup failed") == std::string::npos)
+        << "Nothing failed in a setup. Output: " << output;
+    EXPECT_TRUE(output.find("Setup or teardown (round 2):") != std::string::npos)
+        << "Missing round label. Output: " << output;
+}
+
 TEST_F(ExampleTests, FilterExampleGlobalSkip)
 {
     std::string executable = get_executable_path("filter");

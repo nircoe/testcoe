@@ -174,6 +174,11 @@ A `GTEST_SKIP()` in a global environment counts too.
 
 A test that Google Test skips because its suite setup failed shows as failed, not skipped.
 
+## Setup and Teardown Failures
+
+A failure in `SetUpTestSuite()`, `TearDownTestSuite()` or a global environment is listed in the summary and fails the
+run.
+
 ## Empty Selection
 
 A run that selects no tests fails with exit code 1.\

@@ -121,7 +121,9 @@ Cross-platform terminal operations.
      - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages and
        whether any round skipped (`--gtest_repeat`)
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
-     - `OnTestPartResult` - Record failure and skip messages
+     - `OnTestPartResult` - Record failure and skip messages.\
+       A failure outside any test (suite or global setup and teardown) is listed under the suite or
+       `Global environment` and fails the run
      - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive).\
        A test that fails and then skips counts as failed,
        and so does a test that Google Test skips because its suite or global setup failed

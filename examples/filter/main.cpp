@@ -7,6 +7,7 @@
 #include <vector>
 
 extern bool g_fail_suite_setup;
+extern bool g_fail_suite_teardown;
 extern bool g_fail_first_round;
 extern bool g_skip_first_round;
 extern bool g_slow_first_round;
@@ -23,6 +24,13 @@ public:
     void SetUp() override { FAIL() << "Global setup failed"; }
 };
 
+class fail_teardown_environment : public ::testing::Environment
+{
+public:
+    // Not fatal, a fatal one would skip every test of the later --gtest_repeat rounds
+    void TearDown() override { ADD_FAILURE() << "Global teardown failed"; }
+};
+
 void print_help()
 {
     std::cout << "Usage: ./filter_example [options]" << std::endl;
@@ -36,8 +44,10 @@ void print_help()
     std::cout << "  --skip-first-round Make MathSuite.Subtraction skip on its first run only" << std::endl;
     std::cout << "  --slow-first-round Make MathSuite.Multiplication slow on its first run only" << std::endl;
     std::cout << "  --fail-suite-setup Make SetupSuite's SetUpTestSuite() fail" << std::endl;
+    std::cout << "  --fail-suite-teardown Make SetupSuite's TearDownTestSuite() fail" << std::endl;
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
     std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
+    std::cout << "  --fail-global-teardown Make a global environment's TearDown() fail" << std::endl;
     std::cout << std::endl;
 }
 
@@ -75,10 +85,14 @@ int main(int argc, char **argv)
             g_slow_first_round = true;
         else if (arg == "--fail-suite-setup")
             g_fail_suite_setup = true;
+        else if (arg == "--fail-suite-teardown")
+            g_fail_suite_teardown = true;
         else if (arg == "--skip-global-setup")
             ::testing::AddGlobalTestEnvironment(new skip_environment());
         else if (arg == "--fail-global-setup")
             ::testing::AddGlobalTestEnvironment(new fail_environment());
+        else if (arg == "--fail-global-teardown")
+            ::testing::AddGlobalTestEnvironment(new fail_teardown_environment());
         else if (arg.substr(0, 8) == "--suite=")
         {
             run_all = false;
