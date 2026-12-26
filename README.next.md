@@ -71,7 +71,8 @@ Its `GTEST_*` environment variables work.
 
 ### Your own main()
 
-Write your own `main()` if you need setup before the tests run. `run_main()` keeps the flags:
+Write your own `main()` if you need setup before the tests run.\
+`run_main()` keeps the flags:
 
 ```cpp
 #include <testcoe.hpp>
