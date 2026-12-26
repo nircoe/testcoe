@@ -11,6 +11,7 @@
     #include <iomanip>
     #include <stacktrace>
     #include <type_traits>
+    #include <utility>
     #include <vector>
 #elif TESTCOE_STACKTRACE_BACKEND_EXECINFO
     #include <execinfo.h>
@@ -100,6 +101,17 @@ namespace testcoe
                 return static_cast<std::uintptr_t>(handle);
         }
 
+        // libbacktrace can return <build dir>//<absolute path> for Clang builds, take the absolute part then.
+        // Remove once https://github.com/ianlancetaylor/libbacktrace/pull/181 is in GCC
+        void repair_joined_path(std::string &file)
+        {
+            const std::size_t joint = file.rfind("//");
+            if (joint == std::string::npos || std::ifstream(file)) return;
+
+            std::string absolute = file.substr(joint + 1);
+            if (std::ifstream(absolute)) file = std::move(absolute);
+        }
+
         // prints the lines around the crash line, returns false if the file couldn't be read
         bool print_source_snippet(std::ostream &out, const std::string &file, std::uint32_t line)
         {
@@ -159,6 +171,7 @@ namespace testcoe
                 f.address = to_address(entry.native_handle());
                 f.function = entry.description();
                 f.file = entry.source_file();
+                repair_joined_path(f.file);
                 f.line = static_cast<std::uint32_t>(entry.source_line());
     #ifdef TESTCOE_USE_DLADDR
                 if (f.function.empty()) resolve_with_dladdr(f);

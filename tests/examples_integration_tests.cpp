@@ -669,6 +669,29 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 #endif
 }
 
+// MinGW paths start with a drive letter, so they don't fit the joined form
+#if TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS && !defined(_WIN32)
+TEST_F(ExampleTests, CrashExampleRepairsJoinedSourcePath)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    const std::string output = run_command(executable + " --run-joined-source");
+
+    EXPECT_TRUE(output.find("crash_source_tests.cpp:") != std::string::npos)
+        << "Missing source file:line in stack trace. Output: " << output;
+    EXPECT_TRUE(output.find("testcoe-joined-dir") == std::string::npos)
+        << "The joined path should be repaired. Output: " << output;
+
+    // The line marked with > has to be the one that crashed, not only one of the lines around it
+    const std::size_t marked = output.find("\n  > ");
+    ASSERT_NE(marked, std::string::npos) << "Missing source snippet in stack trace. Output: " << output;
+    const std::string marked_line = output.substr(marked + 1, output.find('\n', marked + 1) - marked - 1);
+    EXPECT_TRUE(marked_line.find("testcoe-crash-site") != std::string::npos)
+        << "The wrong line is marked: " << marked_line;
+}
+#endif
+
 TEST_F(ExampleTests, BasicExampleRepeatsTests)
 {
     std::string executable = get_executable_path("basic");
