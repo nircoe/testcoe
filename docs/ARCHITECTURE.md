@@ -47,11 +47,13 @@ The public API.
 - `describe_suite()` (behind `TESTCOE_DESCRIBE_SUITE`) stores the suite descriptions that `--help` prints
 - All run functions return 1 if no test was selected (a shard with no tests counts as none selected), or if any
   test or a global environment skipped and `TESTCOE_SKIPPED_AS_FAILED` is set
+- `run()`, `run_suite()` and `run_test()` print the reason and return 1 before `init()` or on an empty filter or name
+- `init()` with a null `argc` or `argv` prints the reason and does nothing
 
 ### Default main() (`src/testcoe/main.cpp`)
 
 Returns `testcoe::run_main(argc, argv)`.\
-It builds into its own `testcoe_main` library, and everything else into `testcoe_core` (the `testcoe` library file).\
+It builds into its own `testcoe_main` library, and everything else into `testcoe_core`.\
 `testcoe` is an interface target that links `testcoe_main`, which links `testcoe_core`.\
 That puts `main()` after a project's libraries on the link line, so a `main()` of theirs (or `gmock_main`) is used.\
 Keep `main.cpp` alone in that library.

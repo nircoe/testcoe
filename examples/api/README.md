@@ -1,6 +1,7 @@
 # testcoe API Misuse Example
 
-Calls the testcoe API the wrong way and prints how each call is rejected. It registers no tests.
+Calls the testcoe API the wrong way and prints how each call is rejected.\
+It registers no tests.
 
 ## Files
 
@@ -18,8 +19,8 @@ cmake --build .
 
 ## How to Run
 
-Run this from the `build` folder above. In a repo root build the binary is
-`./examples/api/api_example`.
+Run this from the `build` folder above.\
+In a repo root build the binary is `./examples/api/api_example`.
 
 ```bash
 ./api_example
