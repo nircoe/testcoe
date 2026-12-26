@@ -71,7 +71,8 @@ Its `GTEST_*` environment variables work.
 
 ### Your own main()
 
-Write your own `main()` if you need setup before the tests run. `run_main()` keeps the flags:
+Write your own `main()` if you need setup before the tests run.\
+`run_main()` keeps the flags:
 
 ```cpp
 #include <testcoe.hpp>
@@ -93,7 +94,8 @@ runners.
 ## Features
 
 - Grid visualization: real-time progress on interactive terminals.\
-  When output is piped or redirected (e.g. CI logs), a single summary is printed instead.
+  When output is piped or redirected (e.g. CI logs), a single summary is printed instead.\
+  On web, the grid updates live only under Node in a terminal.
 - Crash handling: stack traces when tests crash
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
@@ -173,6 +175,11 @@ Any value other than empty or `0` turns it on.\
 A `GTEST_SKIP()` in a global environment counts too.
 
 A test that Google Test skips because its suite setup failed shows as failed, not skipped.
+
+## Setup and Teardown Failures
+
+A failure in `SetUpTestSuite()`, `TearDownTestSuite()` or a global environment is listed in the summary and fails the
+run.
 
 ## Empty Selection
 

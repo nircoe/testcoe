@@ -32,6 +32,13 @@ add_executable(crash_example
     crash_source_tests.cpp
 )
 
+# A path like the one some Clang builds end up with: <build dir>//<absolute source path>
+set_source_files_properties(crash_source_tests.cpp
+    PROPERTIES
+        COMPILE_DEFINITIONS
+            "TESTCOE_JOINED_SOURCE_PATH=\"/testcoe-joined-dir/${CMAKE_CURRENT_SOURCE_DIR}/crash_source_tests.cpp\""
+)
+
 testcoe_enable_static_mingw_runtime(crash_example)
 
 target_link_libraries(crash_example
@@ -62,5 +69,6 @@ testcoe_add_crash_test(RaiseSigterm --run-sigterm)
 testcoe_add_crash_test(RaiseSigint --run-sigint)
 testcoe_add_crash_test(ShortSourceFile --run-short-source)
 testcoe_add_crash_test(MissingSourceFile --run-missing-source)
+testcoe_add_crash_test(JoinedSourcePath --run-joined-source)
 testcoe_add_crash_test(AbortDeathTest --run-death-test)
 testcoe_add_crash_test(ExitDeathTest --run-exit-death-test)

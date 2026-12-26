@@ -5,19 +5,14 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #ifdef _WIN32
     #include <io.h>
-    #include <limits.h>
     #include <process.h>
-    #include <windows.h>
-    #ifndef MAX_PATH
-        #define MAX_PATH 260
-    #endif
 #else
-    #include <limits.h>
     #include <poll.h>
     #include <sys/wait.h>
     #include <unistd.h>
@@ -25,9 +20,6 @@
         #include <util.h>
     #else
         #include <pty.h>
-    #endif
-    #ifndef PATH_MAX
-        #define PATH_MAX 4096
     #endif
 #endif
 
@@ -113,42 +105,6 @@ protected:
 #endif
     }
 
-    std::string get_executable_directory()
-    {
-#ifdef _WIN32
-        char path[MAX_PATH];
-        DWORD length = GetModuleFileNameA(nullptr, path, MAX_PATH);
-        if (length == 0)
-        {
-            return ".";
-        }
-
-        std::string exe_path(path);
-        std::size_t last_slash = exe_path.find_last_of("\\/");
-        if (last_slash != std::string::npos)
-        {
-            return exe_path.substr(0, last_slash);
-        }
-        return ".";
-#else
-        char path[PATH_MAX];
-        ssize_t length = readlink("/proc/self/exe", path, sizeof(path) - 1);
-        if (length == -1)
-        {
-            return ".";
-        }
-
-        path[length] = '\0';
-        std::string exe_path(path);
-        std::size_t last_slash = exe_path.find_last_of('/');
-        if (last_slash != std::string::npos)
-        {
-            return exe_path.substr(0, last_slash);
-        }
-        return ".";
-#endif
-    }
-
     // Color codes are printed even through a pipe on Linux and macOS, so they split up the text we look for
     std::string strip_ansi(const std::string &text)
     {
@@ -167,40 +123,14 @@ protected:
         return result;
     }
 
-    std::string get_executable_path(const std::string &example_name)
+    std::string get_executable_path(std::string_view example_name)
     {
-        std::string test_dir = get_executable_directory();
-
-        std::vector<std::string> possible_paths;
-
-#ifdef _WIN32
-        possible_paths = {test_dir + "/../../examples/" + example_name + "/Debug/" + example_name + "_example.exe",
-                          test_dir + "/../../examples/" + example_name + "/Release/" + example_name + "_example.exe",
-                          test_dir + "/../../examples/" + example_name + "/" + example_name + "_example.exe",
-                          test_dir + "/../examples/" + example_name + "/Debug/" + example_name + "_example.exe",
-                          test_dir + "/../examples/" + example_name + "/Release/" + example_name + "_example.exe",
-                          test_dir + "/../examples/" + example_name + "/" + example_name + "_example.exe",
-                          test_dir + "/" + example_name + "_example.exe"};
-#else
-        possible_paths = {test_dir + "/../examples/" + example_name + "/" + example_name + "_example",
-                          test_dir + "/../../examples/" + example_name + "/" + example_name + "_example",
-                          test_dir + "/" + example_name + "_example"};
-#endif
-
-        for (const auto &path : possible_paths)
-        {
-            if (executable_exists(path))
-            {
-                std::cout << "Found \"" << example_name << "\" executable, path - " << path << std::endl;
-                return path;
-            }
-        }
-
-#ifdef _WIN32
-        return test_dir + "/../../examples/" + example_name + "/Debug/" + example_name + "_example.exe";
-#else
-        return test_dir + "/../examples/" + example_name + "/" + example_name + "_example";
-#endif
+        if (example_name == "api") return TESTCOE_API_EXAMPLE_PATH;
+        if (example_name == "basic") return TESTCOE_BASIC_EXAMPLE_PATH;
+        if (example_name == "crash") return TESTCOE_CRASH_EXAMPLE_PATH;
+        if (example_name == "default_main") return TESTCOE_DEFAULT_MAIN_EXAMPLE_PATH;
+        if (example_name == "filter") return TESTCOE_FILTER_EXAMPLE_PATH;
+        return "";
     }
 
 #ifndef _WIN32
@@ -489,6 +419,62 @@ TEST_F(ExampleTests, FilterExampleGlobalSetupFailureIsFailed)
     EXPECT_TRUE(output.find("TESTS FAILED") != std::string::npos) << "Missing failed verdict line. Output: " << output;
 }
 
+TEST_F(ExampleTests, FilterExampleListsTeardownFailures)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+
+    struct teardown_case
+    {
+        std::string arguments;
+        std::string section;
+        std::string message;
+    };
+    const std::vector<teardown_case> cases = {
+        {" --fail-suite-teardown --suite=SetupSuite", "Test Suite: SetupSuite", "Suite teardown failed"},
+        {" --fail-global-teardown --suite=MathSuite", "Global environment", "Global teardown failed"}};
+
+    for (const teardown_case &entry : cases)
+    {
+        int exit_code = -1;
+        const std::string output = strip_ansi(run_command(executable + entry.arguments, &exit_code));
+
+        EXPECT_NE(exit_code, 0) << "A failed teardown should fail the run. Output: " << output;
+        EXPECT_TRUE(output.find("Failed Tests: 0") != std::string::npos)
+            << "A teardown failure is not a failed test. Output: " << output;
+        EXPECT_TRUE(output.find(entry.section) != std::string::npos)
+            << "Missing " << entry.section << ". Output: " << output;
+        EXPECT_TRUE(output.find("Setup or teardown:") != std::string::npos) << "Missing label. Output: " << output;
+        EXPECT_TRUE(output.find(entry.message) != std::string::npos) << "Missing message. Output: " << output;
+        EXPECT_TRUE(output.find("SETUP OR TEARDOWN FAILED, RUN FAILED.") != std::string::npos)
+            << "Missing failed verdict line. Output: " << output;
+        EXPECT_TRUE(output.find("ALL TESTS PASSED!") == std::string::npos) << "Wrong verdict. Output: " << output;
+        EXPECT_TRUE(output.find("Test Suite: Global environment") == std::string::npos)
+            << "The global environment is not a suite. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, FilterExampleRepeatKeepsSkipsAfterTeardownFailure)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+    const std::string command = executable + " --fail-global-teardown --suite=SkipSuite --gtest_repeat=2"
+                                             " --gtest_recreate_environments_when_repeating";
+
+    int exit_code = -1;
+    const std::string output = strip_ansi(run_command(command, &exit_code));
+
+    EXPECT_NE(exit_code, 0) << "A failed teardown should fail the run. Output: " << output;
+    EXPECT_TRUE(output.find("Skipped Tests: 1") != std::string::npos)
+        << "A real skip in the second round should count as skipped. Output: " << output;
+    EXPECT_TRUE(output.find("Not run, test setup failed") == std::string::npos)
+        << "Nothing failed in a setup. Output: " << output;
+    EXPECT_TRUE(output.find("Setup or teardown (round 2):") != std::string::npos)
+        << "Missing round label. Output: " << output;
+}
+
 TEST_F(ExampleTests, FilterExampleGlobalSkip)
 {
     std::string executable = get_executable_path("filter");
@@ -668,6 +654,29 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
         << "Missing source snippet in stack trace. Output: " << crash_output;
 #endif
 }
+
+// MinGW paths start with a drive letter, so they don't fit the joined form
+#if TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS && !defined(_WIN32)
+TEST_F(ExampleTests, CrashExampleRepairsJoinedSourcePath)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    const std::string output = run_command(executable + " --run-joined-source");
+
+    EXPECT_TRUE(output.find("crash_source_tests.cpp:") != std::string::npos)
+        << "Missing source file:line in stack trace. Output: " << output;
+    EXPECT_TRUE(output.find("testcoe-joined-dir") == std::string::npos)
+        << "The joined path should be repaired. Output: " << output;
+
+    // The line marked with > has to be the one that crashed, not only one of the lines around it
+    const std::size_t marked = output.find("\n  > ");
+    ASSERT_NE(marked, std::string::npos) << "Missing source snippet in stack trace. Output: " << output;
+    const std::string marked_line = output.substr(marked + 1, output.find('\n', marked + 1) - marked - 1);
+    EXPECT_TRUE(marked_line.find("testcoe-crash-site") != std::string::npos)
+        << "The wrong line is marked: " << marked_line;
+}
+#endif
 
 TEST_F(ExampleTests, BasicExampleRepeatsTests)
 {

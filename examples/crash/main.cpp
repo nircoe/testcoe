@@ -17,8 +17,8 @@ int main(int argc, char **argv)
     std::cout << "IMPORTANT: By default, all crash tests are skipped." << std::endl;
     std::cout << "To run one, pass --run-segfault, --run-abort, --run-divbyzero," << std::endl;
     std::cout << "--run-sigfpe, --run-sigill, --run-sigterm, --run-sigint," << std::endl;
-    std::cout << "--run-short-source, --run-missing-source, --run-crash-suite," << std::endl;
-    std::cout << "--run-death-test, --run-exit-death-test or --run-death-suite" << std::endl;
+    std::cout << "--run-short-source, --run-missing-source, --run-joined-source," << std::endl;
+    std::cout << "--run-crash-suite, --run-death-test, --run-exit-death-test or --run-death-suite" << std::endl;
     std::cout << std::endl;
 
     testcoe::init(&argc, argv);
@@ -71,6 +71,11 @@ int main(int argc, char **argv)
         {
             std::cout << "Running only the missing source file test..." << std::endl;
             return testcoe::run_test("CrashTests", "MissingSourceFile");
+        }
+        else if (arg == "--run-joined-source")
+        {
+            std::cout << "Running only the joined source path test..." << std::endl;
+            return testcoe::run_test("CrashTests", "JoinedSourcePath");
         }
         else if (arg == "--run-crash-suite")
         {

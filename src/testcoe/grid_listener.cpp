@@ -6,6 +6,7 @@
 #include <format>
 #include <iomanip>
 #include <iostream>
+#include <string_view>
 #include <utility>
 
 namespace testcoe
@@ -21,6 +22,9 @@ namespace testcoe
         const std::string cyan = ansi_supported ? "\033[36m" : "";
         const std::string bold = ansi_supported ? "\033[1m" : "";
     } // namespace color
+
+    // Has spaces, so no test suite can have the same name
+    static const std::string GLOBAL_SECTION = "Global environment";
 
     void grid_test_listener::print_grid()
     {
@@ -95,6 +99,11 @@ namespace testcoe
         if (cell != suite->second.end()) cell->status = status;
     }
 
+    std::string grid_test_listener::label_with_round(std::string_view name) const
+    {
+        return GTEST_FLAG_GET(repeat) != 1 ? std::format("{} (round {})", name, m_round) : std::string(name);
+    }
+
     grid_test_listener::grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed)
         : m_original_listener(listener), m_interactive(terminal::is_interactive()),
           m_skipped_as_failed(skipped_as_failed), m_total_tests(0), m_completed_tests(0), m_passed_tests(0),
@@ -116,8 +125,7 @@ namespace testcoe
     {
         std::cout.rdbuf(m_original_cout_buf);
 
-        // These outlive --gtest_repeat rounds, but not the run
-        m_failed_test_output.clear();
+        // Outlives --gtest_repeat rounds, but not the run
         m_skipped_in_any_round = false;
         m_start_time = std::chrono::high_resolution_clock::now();
 
@@ -172,7 +180,10 @@ namespace testcoe
 
     void grid_test_listener::OnEnvironmentsSetUpEnd(const testing::UnitTest &) { }
 
-    void grid_test_listener::OnTestSuiteStart(const testing::TestSuite &) { }
+    void grid_test_listener::OnTestSuiteStart(const testing::TestSuite &test_suite)
+    {
+        m_current_suite = test_suite.name();
+    }
 
     void grid_test_listener::OnTestStart(const testing::TestInfo &test_info)
     {
@@ -180,6 +191,7 @@ namespace testcoe
         m_current_output.clear();
         m_current_skip_output.str("");
         m_current_skip_output.clear();
+        m_in_test = true;
 
         set_status(test_info, test_status::running);
 
@@ -191,16 +203,31 @@ namespace testcoe
         }
     }
 
+    // GoogleTest holds its mutex here, so calling current_test_info() or current_test_suite() would deadlock
     void grid_test_listener::OnTestPartResult(const testing::TestPartResult &test_part_result)
     {
+        // A thrown exception has no file name or line, and streaming a null file name breaks the stream
+        const char *file_name = test_part_result.file_name() ? test_part_result.file_name() : "unknown file";
+        const std::string location = test_part_result.line_number() < 0
+                                         ? std::string(file_name)
+                                         : std::format("{}: {}", file_name, test_part_result.line_number());
+
         if (test_part_result.failed())
-            m_current_output << test_part_result.file_name() << ": " << test_part_result.line_number() << ": Failure"
-                             << std::endl
-                             << test_part_result.summary() << std::endl;
+        {
+            const std::string text = std::format("{}: Failure\n{}\n", location, test_part_result.summary());
+
+            if (m_in_test)
+            {
+                m_current_output << text;
+                return;
+            }
+
+            m_failed_outside_test = true;
+            const std::string &section = m_current_suite.empty() ? GLOBAL_SECTION : m_current_suite;
+            m_failed_test_output[section].push_back(label_with_round("Setup or teardown") + ":\n" + text);
+        }
         else if (test_part_result.skipped())
-            m_current_skip_output << test_part_result.file_name() << ": " << test_part_result.line_number()
-                                  << ": Skipped" << std::endl
-                                  << test_part_result.message() << std::endl;
+            m_current_skip_output << location << ": Skipped\n" << test_part_result.message() << std::endl;
     }
 
     void grid_test_listener::OnTestEnd(const testing::TestInfo &test_info)
@@ -209,7 +236,8 @@ namespace testcoe
         const testing::UnitTest *unit_test = testing::UnitTest::GetInstance();
         // GoogleTest skips every test of a suite whose SetUpTestSuite() failed, and every test when a global
         // environment SetUp() failed fatally. Those are failures, not skips.
-        const bool setup_failed = result->Skipped() && (unit_test->ad_hoc_test_result().Failed() ||
+        // The unit test result is never cleared, so a non-fatal failure there says nothing about this test
+        const bool setup_failed = result->Skipped() && (unit_test->ad_hoc_test_result().HasFatalFailure() ||
                                                         unit_test->current_test_suite()->ad_hoc_test_result().Failed());
         test_status status = test_status::passed;
         // A test can fail an EXPECT_* and then skip itself. The failure wins, like in GoogleTest's exit code.
@@ -218,10 +246,8 @@ namespace testcoe
             status = test_status::failed;
             ++m_failed_tests;
             const std::string output = result->Failed() ? m_current_output.str() : "Not run, test setup failed\n";
-            const std::string label = GTEST_FLAG_GET(repeat) != 1
-                                          ? std::format("{} (round {})", test_info.name(), m_round)
-                                          : std::string(test_info.name());
-            m_failed_test_output[test_info.test_suite_name()].push_back(label + ":\n" + output);
+            m_failed_test_output[test_info.test_suite_name()].push_back(label_with_round(test_info.name()) + ":\n" +
+                                                                        output);
         }
         else if (result->Skipped())
         {
@@ -235,6 +261,7 @@ namespace testcoe
             ++m_passed_tests;
 
         set_status(test_info, status);
+        m_in_test = false;
 
         ++m_completed_tests;
 
@@ -246,7 +273,10 @@ namespace testcoe
         }
     }
 
-    void grid_test_listener::OnTestSuiteEnd(const testing::TestSuite &) { }
+    void grid_test_listener::OnTestSuiteEnd(const testing::TestSuite &)
+    {
+        m_current_suite.clear();
+    }
 
     void grid_test_listener::OnEnvironmentsTearDownStart(const testing::UnitTest &) { }
 
@@ -266,7 +296,8 @@ namespace testcoe
 
         for (const auto &suite : outputs)
         {
-            std::cout << color::bold << "Test Suite: " << suite.first << color::reset << std::endl;
+            const std::string_view prefix = suite.first == GLOBAL_SECTION ? "" : "Test Suite: ";
+            std::cout << color::bold << prefix << suite.first << color::reset << std::endl;
             for (const auto &test : suite.second)
                 std::cout << "  " << test << std::endl;
         }
@@ -316,6 +347,13 @@ namespace testcoe
                       << color::bold << color::red << m_failed_tests << " TESTS FAILED. See details above."
                       << color::reset << std::endl;
         }
+        // The ad hoc result also holds failures from an earlier run of this process
+        else if (m_failed_outside_test || unit_test.ad_hoc_test_result().Failed())
+        {
+            std::cout << std::endl
+                      << color::bold << color::red << "SETUP OR TEARDOWN FAILED, RUN FAILED." << color::reset
+                      << std::endl;
+        }
         else if (!m_failed_test_output.empty())
         {
             std::cout << std::endl
@@ -343,6 +381,11 @@ namespace testcoe
         {
             std::cout << std::endl << color::bold << color::green << "ALL TESTS PASSED!" << color::reset << std::endl;
         }
+
+        // Cleared here and not on start, a failure raised before RUN_ALL_TESTS() has to stay
+        m_failed_test_output.clear();
+        m_failed_outside_test = false;
+        m_round = 1;
     }
 
     grid_test_listener *install_grid_listener(bool skipped_as_failed)

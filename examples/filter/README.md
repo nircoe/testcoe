@@ -64,6 +64,20 @@ Exits non-zero with the variable set, 0 without it.
 ```
 A global environment's `SetUp()` fails, so every test shows as failed, not skipped.
 
+### Fail a suite teardown:
+```bash
+./filter_example --fail-suite-teardown --suite=SetupSuite
+```
+`SetupSuite`'s `TearDownTestSuite()` fails.\
+Every test passes, but the failure is listed and the run exits non-zero.
+
+### Fail a global teardown:
+```bash
+./filter_example --fail-global-teardown --suite=MathSuite
+```
+A global environment's `TearDown()` fails.\
+It's listed under `Global environment` and the run exits non-zero.
+
 ### Match no tests:
 ```bash
 ./filter_example --suite=NoSuchSuite
@@ -138,7 +152,7 @@ The example contains six test suites:
    - MissingDevice
    - MissingNetwork
 
-6. **SetupSuite** - A suite with a `SetUpTestSuite()` that fails with `--fail-suite-setup`:
+6. **SetupSuite** - A suite whose hooks fail with `--fail-suite-setup` and `--fail-suite-teardown`:
    - NeedsSetup
 
 ## Key Points

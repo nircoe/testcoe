@@ -28,6 +28,11 @@ target_compile_definitions(testcoe_tests
     PRIVATE
         TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS=${TESTCOE_STACKTRACE_BACKEND_STD}
         TESTCOE_TEST_EXPECT_FUNCTION_NAMES=$<NOT:${TESTCOE_STACKTRACE_BACKEND_NONE}>
+        TESTCOE_API_EXAMPLE_PATH="$<TARGET_FILE:api_example>"
+        TESTCOE_BASIC_EXAMPLE_PATH="$<TARGET_FILE:basic_example>"
+        TESTCOE_CRASH_EXAMPLE_PATH="$<TARGET_FILE:crash_example>"
+        TESTCOE_DEFAULT_MAIN_EXAMPLE_PATH="$<TARGET_FILE:default_main_example>"
+        TESTCOE_FILTER_EXAMPLE_PATH="$<TARGET_FILE:filter_example>"
 )
 
 testcoe_enable_strict_warnings(testcoe_tests)

@@ -6,6 +6,7 @@
 #include <sstream>
 #include <streambuf>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace testcoe
@@ -42,12 +43,15 @@ namespace testcoe
         bool m_interactive; // true only on a real TTY, gates per-event grid redraws
         bool m_skipped_as_failed;
         bool m_skipped_in_any_round = false;
+        bool m_in_test = false;
+        bool m_failed_outside_test = false;
 
         std::map<std::string, std::vector<test_cell>> m_suites;
         std::map<std::string, std::vector<std::string>> m_failed_test_output;
         std::map<std::string, std::vector<std::string>> m_skipped_test_output;
         std::stringstream m_current_output;
         std::stringstream m_current_skip_output;
+        std::string m_current_suite; // empty outside any suite
         int m_total_tests;
         int m_completed_tests;
         int m_passed_tests;
@@ -62,6 +66,7 @@ namespace testcoe
 
         void print_grid();
         void set_status(const testing::TestInfo &test_info, test_status status);
+        [[nodiscard]] std::string label_with_round(std::string_view name) const;
 
     public:
         grid_test_listener(testing::TestEventListener *listener, bool skipped_as_failed);

@@ -6,6 +6,7 @@
 #include <vector>
 
 bool g_fail_suite_setup = false;
+bool g_fail_suite_teardown = false;
 bool g_fail_first_round = false;
 bool g_skip_first_round = false;
 bool g_slow_first_round = false;
@@ -136,7 +137,7 @@ TEST(SkipManySuite, MissingNetwork)
 }
 
 //==============================================================================
-// SetupSuite (a suite with SetUpTestSuite(), fails it with --fail-suite-setup)
+// SetupSuite (--fail-suite-setup and --fail-suite-teardown fail its suite hooks)
 //==============================================================================
 
 class SetupSuite : public ::testing::Test
@@ -145,6 +146,11 @@ protected:
     static void SetUpTestSuite()
     {
         if (g_fail_suite_setup) FAIL() << "Suite setup failed";
+    }
+
+    static void TearDownTestSuite()
+    {
+        if (g_fail_suite_teardown) FAIL() << "Suite teardown failed";
     }
 };
 

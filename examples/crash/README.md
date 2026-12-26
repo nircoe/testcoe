@@ -6,8 +6,7 @@ Shows how testcoe catches crashes and prints a stack trace.
 
 - `main.cpp` - Main program that initializes testcoe and runs the tests
 - `crash_tests.cpp` - Various tests demonstrating different types of crashes
-- `crash_source_tests.cpp` - Crashes with a wrong file name or line in the debug info, so the stack trace has no
-  source snippet
+- `crash_source_tests.cpp` - Crashes with a wrong file name or line in the debug info
 
 ## How to Build
 
@@ -21,7 +20,8 @@ cmake --build .
 
 ## How to Run
 
-Run these from the `build` folder above. In a repo root build the binary is
+Run these from the `build` folder above.\
+In a repo root build the binary is
 `./examples/crash/crash_example`.
 
 By default only the non-crashing `BasicTests` and `DeathFilterTests` run.\
@@ -31,7 +31,8 @@ The `CrashTests` suite is excluded:
 ./crash_example
 ```
 
-To run crash tests, pass one of these flags as the first argument. `--gtest_filter` has no effect here,
+To run crash tests, pass one of these flags as the first argument.\
+`--gtest_filter` has no effect here,
 because `main.cpp` always runs with its own filter.
 
 - `--run-segfault` - `CrashTests.SegmentationFault`
@@ -41,6 +42,7 @@ because `main.cpp` always runs with its own filter.
   `RaiseSigterm` and `RaiseSigint`, each raises its signal with `raise()`
 - `--run-short-source`, `--run-missing-source` - `CrashTests.ShortSourceFile` and `MissingSourceFile`, crashes
   whose source file is too short or doesn't exist
+- `--run-joined-source` - `CrashTests.JoinedSourcePath`, a crash whose source path has a directory joined in front
 - `--run-crash-suite` - the whole `CrashTests` suite
 - `--run-death-test` - `CrashTests.AbortDeathTest`
 - `--run-exit-death-test` - `CrashTests.ExitDeathTest`
@@ -63,8 +65,8 @@ cmake --build . --target run_crash_example_DivideByZero
 The targets are `run_crash_example_SegmentationFault`, `run_crash_example_DivideByZero`,
 `run_crash_example_Abort`, `run_crash_example_RaiseSigfpe`, `run_crash_example_RaiseSigill`,
 `run_crash_example_RaiseSigterm`, `run_crash_example_RaiseSigint`, `run_crash_example_ShortSourceFile`,
-`run_crash_example_MissingSourceFile`, `run_crash_example_AbortDeathTest` and
-`run_crash_example_ExitDeathTest`.
+`run_crash_example_MissingSourceFile`, `run_crash_example_JoinedSourcePath`, `run_crash_example_AbortDeathTest`
+and `run_crash_example_ExitDeathTest`.
 
 ## Available Crash Tests
 
@@ -77,6 +79,8 @@ The targets are `run_crash_example_SegmentationFault`, `run_crash_example_Divide
 - `StreamRedirection` - crashes with redirected streams
 - `ShortSourceFile`, `MissingSourceFile` - crash with a source file that is too short or doesn't exist, so the
   stack trace has no snippet
+- `JoinedSourcePath` - crash with a broken source path.\
+  With the std::stacktrace backend on Linux, testcoe repairs it and prints the snippet
 - `AbortDeathTest` - Regression test for gtest's `EXPECT_DEATH` under testcoe (never skipped, only runs with
   `--run-death-test`)
 - `ExitDeathTest` - Same check with gtest's threadsafe death test style, where the child ends with `exit()`
@@ -86,7 +90,8 @@ The targets are `run_crash_example_SegmentationFault`, `run_crash_example_Divide
 
 ## Death Test Regression Check
 
-Unlike the crash tests above, `AbortDeathTest` doesn't crash the whole binary. It uses gtest's
+Unlike the crash tests above, `AbortDeathTest` doesn't crash the whole binary.\
+It uses gtest's
 `EXPECT_DEATH` to assert a child process aborts as expected, and must pass cleanly:
 
 ```bash
@@ -108,4 +113,4 @@ To run `StackOverflow`, `OutOfBounds` or `StreamRedirection`:
 2. testcoe restores output streams even when a crash occurs with redirected streams
 3. Trace detail depends on the platform backend:
    - File:line and source snippets with the std::stacktrace backend
-   - Function names and addresses with the fallback (macOS)
+   - Function names and addresses with the `<execinfo.h>` fallback (macOS, Clang with libc++)

@@ -94,13 +94,17 @@ The cache variable `TESTCOE_STACKTRACE_BACKEND` (`std`, `execinfo`, `none`) over
 | `execinfo` | the std probe fails, but a `backtrace` + `dladdr` link probe passes (non-Windows, e.g. macOS or Linux Clang with libc++, which have no `<stacktrace>`) | addresses, object, function names via `dladdr`. No file:line or snippets |
 | `none` | both probes fail | on Windows, addresses and module via `CaptureStackBackTrace`. On other platforms, just "stack trace unavailable" |
 
+With `std`, libbacktrace can return `<build dir>//<absolute path>` for Clang builds.\
+testcoe takes the absolute part when only that file opens.
+
 ### TerminalUtils (`include/testcoe/terminal_utils.hpp`, `src/testcoe/terminal_utils.cpp`)
 
 Cross-platform terminal operations.
 
 - `is_ansi_enabled()` detects ANSI color support
 - `clear()` clears the screen
-- `is_interactive()` tells a terminal (TTY) from piped or redirected output
+- `is_interactive()` tells a terminal (TTY) from piped or redirected output.\
+  On web it asks Node, so a browser never counts as a terminal
 
 ## Data Flow
 
@@ -121,7 +125,9 @@ Cross-platform terminal operations.
      - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages and
        whether any round skipped (`--gtest_repeat`)
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
-     - `OnTestPartResult` - Record failure and skip messages
+     - `OnTestPartResult` - Record failure and skip messages.\
+       A failure outside any test (suite or global setup and teardown) is listed under the suite or
+       `Global environment` and fails the run
      - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive).\
        A test that fails and then skips counts as failed,
        and so does a test that Google Test skips because its suite or global setup failed

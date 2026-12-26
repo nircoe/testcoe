@@ -3,6 +3,8 @@
 #ifdef _WIN32
     #include <io.h>
     #include <windows.h>
+#elif defined(__EMSCRIPTEN__)
+    #include <emscripten/em_asm.h>
 #else
     #include <unistd.h>
 #endif
@@ -58,6 +60,11 @@ namespace testcoe
         {
 #ifdef _WIN32
             return _isatty(_fileno(stdout)) != 0;
+#elif defined(__EMSCRIPTEN__)
+            // Emscripten's isatty() is true even for a pipe, so ask Node. A browser has no process.
+            return MAIN_THREAD_EM_ASM_INT({
+                       return typeof process != "undefined" && process.stdout && process.stdout.isTTY ? 1 : 0;
+                   }) != 0;
 #else
             return isatty(STDOUT_FILENO) != 0;
 #endif
