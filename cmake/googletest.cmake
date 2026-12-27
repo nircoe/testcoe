@@ -9,11 +9,6 @@ function(testcoe_fetch_googletest)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 
-    # CMake 3.24 and newer warn about URL downloads without this policy
-    if(POLICY CMP0135)
-        cmake_policy(SET CMP0135 NEW)
-    endif()
-
     FetchContent_Declare(
         googletest
         URL https://github.com/google/googletest/releases/download/v1.16.0/googletest-1.16.0.tar.gz
