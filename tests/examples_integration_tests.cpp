@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -846,12 +847,14 @@ TEST_F(ExampleTests, DefaultMainRunsSelectedTests)
 
     // Test 1: no arguments runs every suite
     {
+        scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
         const std::string output = strip_ansi(run_command(executable, &exit_code));
 
         EXPECT_EQ(exit_code, 0) << "All tests should pass. Output: " << output;
         for (const char *row : {"GreetingTests             PP (2/2)", "Numbers/NumberTests       PPP (3/3)",
                                 "ChildFilterTests          PP (2/2)", "GreetingTests/LengthTests PP (2/2)",
-                                "SizeTests/0               P (1/1)", "SizeTests/1               P (1/1)"})
+                                "SizeTests/0               P (1/1)", "SizeTests/1               P (1/1)",
+                                "SkipTests                 S (1/1)"})
             EXPECT_TRUE(output.find(row) != std::string::npos) << "Missing " << row << ". Output: " << output;
     }
 
@@ -946,7 +949,8 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
                                  "--repeat=N", "--list", "GreetingTests              Builds greeting messages\n",
                                  "Numbers/NumberTests        Checks even numbers\n",
                                  "GreetingTests/LengthTests  Checks greeting lengths\n",
-                                 "SizeTests/1                Checks empty containers\n", "ChildFilterTests\n"})
+                                 "SizeTests/1                Checks empty containers\n", "ChildFilterTests\n",
+                                 "SkipTests\n", "Numbers/DISABLED_OddTests\n"})
             EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
         for (const std::string &text :
              {grid_marker, std::string("--gtest_"), std::string("Installing signal handlers")})
@@ -965,11 +969,14 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
                           "SizeTests/1.StartsEmpty\n"
                           "ChildFilterTests.StaysOutOfDeathTestChild\n"
                           "ChildFilterTests.ExitDeathTest\n"
+                          "SkipTests.NeedsAudioDevice\n"
                           "Numbers/NumberTests.IsEven/0\n"
                           "Numbers/NumberTests.IsEven/1\n"
                           "Numbers/NumberTests.IsEven/2\n"
                           "GreetingTests/LengthTests.IsShort/0\n"
-                          "GreetingTests/LengthTests.IsShort/1\n");
+                          "GreetingTests/LengthTests.IsShort/1\n"
+                          "Numbers/DISABLED_OddTests.IsOdd/0\n"
+                          "Numbers/DISABLED_OddTests.IsOdd/1\n");
     }
 
     // Test 3: a listed name works with --test
@@ -1047,6 +1054,70 @@ TEST_F(ExampleTests, DefaultMainRejectsBadArguments)
             << entry.bad << ": missing the --help line. Output: " << output;
         EXPECT_TRUE(output.find(" tests... Completed: ") == std::string::npos)
             << entry.bad << " should run nothing. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, DefaultMainTestsAreDiscoveredByCTest)
+{
+    std::string executable = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
+
+    std::string ctest =
+        std::string("\"") + TESTCOE_CTEST_PATH + "\" --test-dir \"" + TESTCOE_DEFAULT_MAIN_EXAMPLE_BINARY_DIR + "\"";
+    if (!std::string_view(TESTCOE_TEST_CONFIG).empty()) ctest += std::string(" -C \"") + TESTCOE_TEST_CONFIG + "\"";
+
+    const auto run_ctest = [&](const std::string &arguments, int &exit_code)
+    {
+        std::string command = ctest + arguments;
+#ifdef _WIN32
+        // cmd /c strips the outer pair of quotes
+        command = "\"" + command + "\"";
+#endif
+        return strip_ansi(run_command(command, &exit_code));
+    };
+
+    scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
+    int exit_code = -1;
+
+    // Test 1: ctest has one test for each --list name, in the same order
+    {
+        const std::string list = strip_ansi(run_command(executable + " --list", &exit_code));
+        ASSERT_EQ(exit_code, 0) << "--list should exit 0. Output: " << list;
+
+        const std::string output = run_ctest(" -N", exit_code);
+        ASSERT_EQ(exit_code, 0) << "ctest -N should exit 0. Output: " << output;
+
+        std::string names;
+        std::istringstream lines(output);
+        for (std::string line; std::getline(lines, line);)
+        {
+            const std::size_t colon = line.find(": ");
+            if (!line.starts_with("  Test ") || colon == std::string::npos) continue;
+
+            const std::string name = line.substr(colon + 2);
+            names += name.substr(0, name.find(' ')) + "\n";
+        }
+        EXPECT_EQ(names, list) << "ctest -N output: " << output;
+    }
+
+    // Test 2: the run passes, and reports the disabled and skipped tests
+    {
+        const std::string output = run_ctest(" --output-on-failure", exit_code);
+
+        EXPECT_EQ(exit_code, 0) << "ctest should pass. Output: " << output;
+        for (const char *text :
+             {"GreetingTests.DISABLED_AlwaysFails (Disabled)", "Numbers/DISABLED_OddTests.IsOdd/0 (Disabled)",
+              "Numbers/DISABLED_OddTests.IsOdd/1 (Disabled)", "SkipTests.NeedsAudioDevice (Skipped)"})
+            EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
+    }
+
+    // Test 3: a ctest test runs only its own test
+    {
+        const std::string output = run_ctest(" -V -R \"GreetingTests.SaysHello\"", exit_code);
+
+        EXPECT_EQ(exit_code, 0) << "The test should pass. Output: " << output;
+        EXPECT_TRUE(output.find("Completed: 1/1") != std::string::npos)
+            << "Expected one test in the grid. Output: " << output;
     }
 }
 

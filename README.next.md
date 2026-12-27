@@ -91,6 +91,20 @@ and `--repeat`.\
 It takes Google Test's `--gtest_*` flags, so use it for CTest test discovery (`gtest_discover_tests`) and IDE test
 runners.
 
+### CTest
+
+`testcoe_discover_tests()` adds each test to CTest as its own test:
+
+```cmake
+enable_testing()
+testcoe_discover_tests(your_test_executable)
+```
+
+Call it in the `CMakeLists.txt` that defines the target.\
+The target needs testcoe's `main()` or `run_main()`.\
+`ctest` finds the tests from the build directory of the `CMakeLists.txt` that calls `enable_testing()`.\
+Visual Studio and other multi-config generators need `ctest -C <config>`.
+
 ## Features
 
 - Grid visualization: real-time progress on interactive terminals.\

@@ -75,3 +75,19 @@ TEST(ChildFilterTests, ExitDeathTest)
 
     GTEST_FLAG_SET(death_test_style, old_style);
 }
+
+TEST(SkipTests, NeedsAudioDevice)
+{
+    GTEST_SKIP() << "No audio device";
+}
+
+class DISABLED_OddTests : public ::testing::TestWithParam<int>
+{
+};
+
+TEST_P(DISABLED_OddTests, IsOdd)
+{
+    EXPECT_EQ(GetParam() % 2, 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(Numbers, DISABLED_OddTests, ::testing::Values(1, 3));

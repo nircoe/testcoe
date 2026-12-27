@@ -33,6 +33,9 @@ target_compile_definitions(testcoe_tests
         TESTCOE_CRASH_EXAMPLE_PATH="$<TARGET_FILE:crash_example>"
         TESTCOE_DEFAULT_MAIN_EXAMPLE_PATH="$<TARGET_FILE:default_main_example>"
         TESTCOE_FILTER_EXAMPLE_PATH="$<TARGET_FILE:filter_example>"
+        TESTCOE_CTEST_PATH="${CMAKE_CTEST_COMMAND}"
+        TESTCOE_DEFAULT_MAIN_EXAMPLE_BINARY_DIR="$<TARGET_PROPERTY:default_main_example,BINARY_DIR>"
+        TESTCOE_TEST_CONFIG="$<CONFIG>"
 )
 
 testcoe_enable_strict_warnings(testcoe_tests)

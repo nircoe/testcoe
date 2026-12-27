@@ -58,6 +58,21 @@ It builds into its own `testcoe_main` library, and everything else into `testcoe
 That puts `main()` after a project's libraries on the link line, so a `main()` of theirs (or `gmock_main`) is used.\
 Keep `main.cpp` alone in that library.
 
+### CTest discovery (`cmake/discover_tests.cmake`, `cmake/discover_tests_script.cmake`)
+
+`testcoe_discover_tests(<target>)` adds each test of the target to CTest.\
+The target needs testcoe's `main()` or `run_main()`, and the call goes in the directory that defines it.\
+`ctest` finds the tests from the directory where testing is enabled.
+
+- After each link, the script runs the target with `--list` and writes one `add_test()` per name, run with `--test=`
+- A cross-compiling emulator (e.g. Node on web) runs both the `--list` call and the tests
+- The build fails if `--list` fails, times out or prints no test name
+- A name that `--test=` refuses (`:`, `*`, `?` or `-` from a typed test name generator) fails in `ctest`
+- `DISABLED_` tests are marked disabled, and tests that skip are reported as skipped
+- With `TESTCOE_SKIPPED_AS_FAILED` set, a skipped test fails
+- Before the target is built, and with a multi-config generator without `ctest -C`, CTest has one
+  `<target>_NOT_BUILT` test
+
 ### GridListener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
 
 A Google Test event listener that draws the grid.
