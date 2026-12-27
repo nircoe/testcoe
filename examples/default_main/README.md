@@ -47,6 +47,8 @@ cd build/examples/default_main
 ctest
 ```
 
+With Visual Studio or another multi-config generator, run `ctest -C Debug`.
+
 ## Key Points
 
 1. Linking `testcoe` is enough.\

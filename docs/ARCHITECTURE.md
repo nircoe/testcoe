@@ -8,29 +8,33 @@ It provides a `main()`, and `<testcoe.hpp>` declares the API.
 
 ## Component Architecture
 
+<div align="center"><table><tr><td align="left">
+
 ```
-                                          ┌─────────────────────────────────────┐
-                                          │          Test Application           │
-                                          │         (Your Google Tests)         │
-                                          └──────────────────┬──────────────────┘
-                                                             │
-                                          ┌──────────────────▼──────────────────┐
-                                          │               testcoe               │
-                                          │       (Main Interface & API)        │
-                                          └──────────────────┬──────────────────┘
-                                                             │
-                                          ┌──────────────────│──────────────────┐
-                                          │                  │                  │
-                                  ┌───────▼───────┐   ┌──────▼──────┐    ┌──────▼──────┐
-                                  │ GridListener  │   │SignalHandler│    │TerminalUtils│
-                                  │ (Visual Grid) │   │  (Crashes)  │    │  (Terminal) │
-                                  └───────────────┘   └──────┬──────┘    └─────────────┘
-                                                             │
-                                                   ┌─────────▼─────────┐
-                                                   │    stack_trace    │
-                                                   │    (internal)     │
-                                                   └───────────────────┘
+        ┌─────────────────────────────────────┐
+        │          Test Application           │
+        │         (Your Google Tests)         │
+        └──────────────────┬──────────────────┘
+                           │
+        ┌──────────────────▼──────────────────┐
+        │               testcoe               │
+        │       (Main Interface & API)        │
+        └──────────────────┬──────────────────┘
+                           │
+        ┌──────────────────│──────────────────┐
+        │                  │                  │
+┌───────▼───────┐   ┌──────▼──────┐    ┌──────▼──────┐
+│ GridListener  │   │SignalHandler│    │TerminalUtils│
+│ (Visual Grid) │   │  (Crashes)  │    │  (Terminal) │
+└───────────────┘   └──────┬──────┘    └─────────────┘
+                           │
+                 ┌─────────▼─────────┐
+                 │    stack_trace    │
+                 │    (internal)     │
+                 └───────────────────┘
 ```
+
+</td></tr></table></div>
 
 ## Core Components
 

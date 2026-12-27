@@ -88,8 +88,7 @@ A `main()` in your sources, in one of your libraries or from `GTest::gmock_main`
 
 `testcoe::init(&argc, argv)` followed by `testcoe::run()` works too, without `--help`, `--list`, `--suite`, `--test`
 and `--repeat`.\
-It takes Google Test's `--gtest_*` flags, so use it for CTest test discovery (`gtest_discover_tests`) and IDE test
-runners.
+It takes Google Test's `--gtest_*` flags, which `gtest_discover_tests` and IDE test runners need.
 
 ### CTest
 
