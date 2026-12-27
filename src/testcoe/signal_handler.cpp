@@ -1,5 +1,6 @@
 #include <testcoe/signal_handler.hpp>
 #include <testcoe/stack_trace.hpp>
+#include <testcoe/test_hooks.hpp>
 #include <gtest/gtest.h>
 #include <cstdint>
 #include <cstdlib>
@@ -7,6 +8,8 @@
 
 #ifdef _WIN32
     #include <windows.h>
+#else
+    #include <unistd.h>
 #endif
 #include <signal.h>
 
@@ -85,6 +88,9 @@ namespace testcoe
     {
         namespace
         {
+            // Set at install time, because reading the hook allocates and the signal handler can't
+            unsigned int g_crash_timeout = 0;
+
             std::uintptr_t get_fault_pc([[maybe_unused]] void *context)
             {
     #if defined(__linux__) && defined(__x86_64__)
@@ -114,6 +120,25 @@ namespace testcoe
     void signal_handler(int signal, siginfo_t *, void *context)
 #endif
     {
+#ifndef _WIN32
+        // A crash inside malloc leaves the heap lock held, so the report below can hang and the alarm has to
+        // end the process. Started once, or every new signal would start the time again.
+        static volatile sig_atomic_t s_time_limit_started = 0;
+        if (!s_time_limit_started)
+        {
+            // Ignoring first drops a waiting SIGALRM and the program's own handler. The default action comes
+            // back only after alarm() replaced any timer the program had, and unblocking comes last.
+            ::signal(SIGALRM, SIG_IGN);
+            alarm(internal::g_crash_timeout);
+            ::signal(SIGALRM, SIG_DFL);
+            sigset_t alarm_only;
+            sigemptyset(&alarm_only);
+            sigaddset(&alarm_only, SIGALRM);
+            pthread_sigmask(SIG_UNBLOCK, &alarm_only, nullptr);
+            s_time_limit_started = 1;
+        }
+#endif
+
         if (g_original_cout_buf) std::cout.rdbuf(g_original_cout_buf);
         if (g_original_cerr_buf) std::cerr.rdbuf(g_original_cerr_buf);
 
@@ -185,6 +210,8 @@ namespace testcoe
         signal(SIGILL, signal_handler);
     #endif
 #else
+        internal::g_crash_timeout = static_cast<unsigned int>(internal::hook_value("crash_timeout").value_or(30));
+
         struct sigaction action{};
         action.sa_sigaction = signal_handler;
         action.sa_flags = SA_SIGINFO;

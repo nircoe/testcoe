@@ -1,10 +1,17 @@
 #include <gtest/gtest.h>
+#include <chrono>
 #include <csignal>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <vector>
+
+#if defined(__linux__) || defined(__APPLE__)
+    #include <signal.h>
+#endif
 
 #if defined(__GNUC__) || defined(__clang__)
     #define TESTCOE_CRASH_NOINLINE [[gnu::noinline]]
@@ -104,6 +111,50 @@ TEST(CrashTests, RaiseSigint)
     std::cout << "This test will raise SIGINT." << std::endl;
 
     std::raise(SIGINT);
+
+    FAIL() << "Test did not crash as expected";
+}
+
+//==============================================================================
+// Heap Corruption Test
+//==============================================================================
+
+// free() aborts while it holds the heap lock, so a crash report that allocates can't finish
+TEST(CrashTests, HeapCorruption)
+{
+    std::cout << "This test will corrupt the heap while a second thread is running." << std::endl;
+
+#if defined(__linux__) || defined(__APPLE__)
+    // An own handler plus a blocked and waiting SIGALRM, as left by code that uses the timer
+    std::signal(SIGALRM, [](int) { });
+    sigset_t alarm_only;
+    sigemptyset(&alarm_only);
+    sigaddset(&alarm_only, SIGALRM);
+    pthread_sigmask(SIG_BLOCK, &alarm_only, nullptr);
+    std::raise(SIGALRM);
+#endif
+
+    // glibc only takes the heap lock once there is a second thread. Started after the block, so it can't
+    // take the alarm.
+    std::thread(
+        []
+        {
+            while (true)
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+        })
+        .detach();
+
+    constexpr std::size_t BLOCK_SIZE = 5000;
+    char *first = static_cast<char *>(std::malloc(BLOCK_SIZE));
+    char *second = static_cast<char *>(std::malloc(BLOCK_SIZE));
+
+    // A byte loop through volatile, because a fortified memset aborts before the heap lock is taken
+    volatile char *bytes = first;
+    for (std::size_t i = 0; i < BLOCK_SIZE + 16; ++i)
+        bytes[i] = 0x41;
+
+    std::free(second);
+    std::free(first);
 
     FAIL() << "Test did not crash as expected";
 }
