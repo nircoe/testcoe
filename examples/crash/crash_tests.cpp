@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -32,6 +33,7 @@ TESTCOE_CRASH_NOINLINE void testcoe_crash_example_null_write()
 TEST(CrashTests, SegmentationFault)
 {
     std::cout << "This test will cause a segmentation fault by dereferencing a null pointer." << std::endl;
+    std::printf("testcoe-crash-printf-marker\n");
 
     testcoe_crash_example_null_write();
 

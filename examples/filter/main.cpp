@@ -1,8 +1,10 @@
 #include <testcoe.hpp>
 #include <gtest/gtest.h>
 #include <cstddef>
+#include <cstdio>
 #include <iostream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -11,6 +13,7 @@ extern bool g_fail_suite_teardown;
 extern bool g_fail_first_round;
 extern bool g_skip_first_round;
 extern bool g_slow_first_round;
+extern bool g_throw_in_addition;
 
 class skip_environment : public ::testing::Environment
 {
@@ -48,6 +51,7 @@ void print_help()
     std::cout << "  --skip-global-setup Skip every test from a global environment" << std::endl;
     std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
     std::cout << "  --fail-global-teardown Make a global environment's TearDown() fail" << std::endl;
+    std::cout << "  --catch-throw    Make MathSuite.Addition throw, and catch it in main()" << std::endl;
     std::cout << std::endl;
 }
 
@@ -83,6 +87,8 @@ int main(int argc, char **argv)
             g_skip_first_round = true;
         else if (arg == "--slow-first-round")
             g_slow_first_round = true;
+        else if (arg == "--catch-throw")
+            g_throw_in_addition = true;
         else if (arg == "--fail-suite-setup")
             g_fail_suite_setup = true;
         else if (arg == "--fail-suite-teardown")
@@ -123,6 +129,19 @@ int main(int argc, char **argv)
     {
         print_help();
         return 0;
+    }
+
+    if (g_throw_in_addition)
+    {
+        try
+        {
+            return testcoe::run_test("MathSuite", "Addition");
+        }
+        catch (const std::runtime_error &error)
+        {
+            std::printf("Caught: %s\n", error.what());
+            return 1;
+        }
     }
 
     if (run_all)

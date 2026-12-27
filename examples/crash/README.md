@@ -110,7 +110,8 @@ To run `StackOverflow`, `OutOfBounds` or `StreamRedirection`:
 ## Key Points
 
 1. When a crash occurs, testcoe shows the signal type and a stack trace
-2. testcoe restores output streams even when a crash occurs with redirected streams
+2. testcoe restores `std::cout` and `std::cerr` even when a crash occurs with redirected streams.\
+   What the crashing test wrote with `printf` stays hidden
 3. Trace detail depends on the platform backend:
    - File:line and source snippets with the std::stacktrace backend
    - Function names and addresses with the `<execinfo.h>` fallback (macOS, Clang with libc++)

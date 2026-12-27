@@ -65,6 +65,9 @@ namespace testcoe
         std::stringstream m_null_stream;
 
         void print_grid();
+        void hide_output();
+        void show_output();
+        void redraw_grid();
         void set_status(const testing::TestInfo &test_info, test_status status);
         [[nodiscard]] std::string label_with_round(std::string_view name) const;
 

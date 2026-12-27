@@ -33,6 +33,9 @@ target_link_libraries(default_main_example
         testcoe
 )
 
+enable_testing()
+testcoe_discover_tests(default_main_example)
+
 add_custom_target(run_default_main_example
     COMMAND default_main_example
     DEPENDS default_main_example

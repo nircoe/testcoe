@@ -49,8 +49,15 @@ Without the variable it exits 0.
 ```bash
 TESTCOE_SKIPPED_AS_FAILED=1 ./filter_example --skip-global-setup
 ```
-No test runs.\
+No test runs, and the summary shows the skip message.\
 Exits non-zero with the variable set, 0 without it.
+
+### Catch what a test throws:
+```bash
+./filter_example --catch-throw
+```
+`MathSuite.Addition` throws and `main()` catches it.\
+What `main()` prints after that shows, and it exits 1.
 
 ### Fail a suite setup:
 ```bash

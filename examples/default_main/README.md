@@ -4,7 +4,7 @@ Runs tests with the `main()` that testcoe provides, so the project has no `main.
 
 ## Files
 
-- `default_main_tests.cpp` - Five test suites, four of them with a description for `--help`
+- `default_main_tests.cpp` - Seven test suites, four of them with a description for `--help`
 
 ## How to Build
 
@@ -35,6 +35,21 @@ cd build/examples/default_main
 # Run the tests 3 times
 ./default_main_example --repeat=3
 ```
+
+## Run with CTest
+
+`testcoe_discover_tests(default_main_example)` adds each test to CTest.\
+It needs testcoe's `main()` or `run_main()`.\
+`ctest` finds the tests from the example's build directory, where testing is enabled, not from the build root:
+
+```bash
+cd build/examples/default_main
+ctest
+```
+
+With Visual Studio or another multi-config generator, run `ctest -C Debug`.
+
+Set `DEFAULT_MAIN_NO_DEVICE=1` to make a global environment skip every test, `ctest` reports them as skipped.
 
 ## Key Points
 

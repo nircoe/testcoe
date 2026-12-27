@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <chrono>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -10,6 +11,7 @@ bool g_fail_suite_teardown = false;
 bool g_fail_first_round = false;
 bool g_skip_first_round = false;
 bool g_slow_first_round = false;
+bool g_throw_in_addition = false;
 
 //==============================================================================
 // MathSuite (basic math operations)
@@ -18,6 +20,7 @@ bool g_slow_first_round = false;
 TEST(MathSuite, Addition)
 {
     std::cout << "Running MathSuite.Addition" << std::endl;
+    if (g_throw_in_addition) throw std::runtime_error("Thrown from MathSuite.Addition");
     if (g_fail_first_round)
     {
         g_fail_first_round = false; // so later --gtest_repeat rounds pass

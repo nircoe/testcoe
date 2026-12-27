@@ -88,14 +88,29 @@ A `main()` in your sources, in one of your libraries or from `GTest::gmock_main`
 
 `testcoe::init(&argc, argv)` followed by `testcoe::run()` works too, without `--help`, `--list`, `--suite`, `--test`
 and `--repeat`.\
-It takes Google Test's `--gtest_*` flags, so use it for CTest test discovery (`gtest_discover_tests`) and IDE test
-runners.
+It takes Google Test's `--gtest_*` flags, which `gtest_discover_tests` and IDE test runners need.
+
+### CTest
+
+`testcoe_discover_tests()` adds each test to CTest as its own test:
+
+```cmake
+enable_testing()
+testcoe_discover_tests(your_test_executable)
+```
+
+Call it in the `CMakeLists.txt` that defines the target.\
+The target needs testcoe's `main()` or `run_main()`.\
+`ctest` finds the tests from the build directory of the `CMakeLists.txt` that calls `enable_testing()`.\
+Visual Studio and other multi-config generators need `ctest -C <config>`.
 
 ## Features
 
 - Grid visualization: real-time progress on interactive terminals.\
   When output is piped or redirected (e.g. CI logs), a single summary is printed instead.\
   On web, the grid updates live only under Node in a terminal.
+- Quiet grid: what tests write to stdout (`std::cout`, `printf`, `std::print`) is discarded while the grid runs.\
+  Writes to `stderr` such as `fprintf(stderr, ...)` stay visible, `std::cerr` is hidden.
 - Crash handling: stack traces when tests crash
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
@@ -172,7 +187,8 @@ TESTCOE_SKIPPED_AS_FAILED=1 ./your_tests
 ```
 
 Any value other than empty or `0` turns it on.\
-A `GTEST_SKIP()` in a global environment counts too.
+A `GTEST_SKIP()` in a global environment counts too.\
+It runs no test, so every test shows as skipped, with the message in the summary.
 
 A test that Google Test skips because its suite setup failed shows as failed, not skipped.
 
