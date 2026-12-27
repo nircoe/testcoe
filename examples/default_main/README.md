@@ -49,6 +49,8 @@ ctest
 
 With Visual Studio or another multi-config generator, run `ctest -C Debug`.
 
+Set `DEFAULT_MAIN_NO_DEVICE=1` to make a global environment skip every test, `ctest` reports them as skipped.
+
 ## Key Points
 
 1. Linking `testcoe` is enough.\

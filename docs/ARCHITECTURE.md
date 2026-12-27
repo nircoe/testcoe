@@ -72,7 +72,8 @@ The target needs testcoe's `main()` or `run_main()`, and the call goes in the di
 - A cross-compiling emulator (e.g. Node on web) runs both the `--list` call and the tests
 - The build fails if `--list` fails, times out or prints no test name
 - A name that `--test=` refuses (`:`, `*`, `?` or `-` from a typed test name generator) fails in `ctest`
-- `DISABLED_` tests are marked disabled, and tests that skip are reported as skipped
+- `DISABLED_` tests are marked disabled, and tests that skip (or a global environment that does) are reported as
+  skipped
 - With `TESTCOE_SKIPPED_AS_FAILED` set, a skipped test fails
 - Before the target is built, and with a multi-config generator without `ctest -C`, CTest has one
   `<target>_NOT_BUILT` test
@@ -151,11 +152,13 @@ Cross-platform terminal operations.
      - `OnTestStart` - Mark test as running (redraws the grid only when output is interactive)
      - `OnTestPartResult` - Record failure and skip messages.\
        A failure outside any test (suite or global setup and teardown) is listed under the suite or
-       `Global environment` and fails the run
+       `Global environment` and fails the run.\
+       A skip outside any test is listed the same way, and doesn't fail the run
      - `OnTestEnd` - Mark test as passed/failed/skipped (redraws the grid only when output is interactive).\
        A test that fails and then skips counts as failed,
        and so does a test that Google Test skips because its suite or global setup failed
-     - `OnTestProgramEnd` - Show final summary
+     - `OnTestProgramEnd` - Show final summary.\
+       If a global environment skipped and no test ran, every test counts as skipped
 
 3. **Crash Handling**:
    - If a test crashes, signal handler is triggered

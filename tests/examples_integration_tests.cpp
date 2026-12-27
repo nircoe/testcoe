@@ -124,6 +124,14 @@ protected:
         return result;
     }
 
+    void expect_stdout_hidden(const std::string &output)
+    {
+        for (const char *marker : {"testcoe-printf-marker", "testcoe-std-print-marker"})
+            EXPECT_TRUE(output.find(marker) == std::string::npos) << marker << " should be hidden. Output: " << output;
+        EXPECT_TRUE(output.find("testcoe-stderr-marker") != std::string::npos) << "Missing stderr. Output: " << output;
+        EXPECT_TRUE(output.find("Test  Summary") != std::string::npos) << "Missing summary. Output: " << output;
+    }
+
     std::string get_executable_path(std::string_view example_name)
     {
         if (example_name == "api") return TESTCOE_API_EXAMPLE_PATH;
@@ -261,10 +269,7 @@ TEST_F(ExampleTests, BasicExampleHidesStdoutPrints)
 
     const std::string output = run_command(executable);
 
-    for (const char *marker : {"testcoe-printf-marker", "testcoe-std-print-marker"})
-        EXPECT_TRUE(output.find(marker) == std::string::npos) << marker << " should be hidden. Output: " << output;
-    EXPECT_TRUE(output.find("testcoe-stderr-marker") != std::string::npos) << "Missing stderr. Output: " << output;
-    EXPECT_TRUE(output.find("Test  Summary") != std::string::npos) << "Missing summary. Output: " << output;
+    expect_stdout_hidden(output);
 }
 
 TEST_F(ExampleTests, FilterExampleRuns)
@@ -499,6 +504,10 @@ TEST_F(ExampleTests, FilterExampleGlobalSkip)
         scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "");
         std::string output = strip_ansi(run_command(executable + " --skip-global-setup --suite=MathSuite", &exit_code));
         EXPECT_EQ(exit_code, 0) << "A global skip alone should not fail the run. Output: " << output;
+        for (const char *text :
+             {"No device on this machine, skipping all tests", "Skipped Tests: 4", "4 TESTS SKIPPED. NONE RAN."})
+            EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
+        EXPECT_TRUE(output.find("ALL TESTS PASSED") == std::string::npos) << "No test ran. Output: " << output;
     }
 
     scoped_env_var skipped_as_failed("TESTCOE_SKIPPED_AS_FAILED", "1");
@@ -508,6 +517,19 @@ TEST_F(ExampleTests, FilterExampleGlobalSkip)
                             << output;
     EXPECT_TRUE(output.find("TESTCOE_SKIPPED_AS_FAILED IS SET, RUN FAILED.") != std::string::npos)
         << "The verdict should say the run failed. Output: " << output;
+}
+
+TEST_F(ExampleTests, FilterExampleCaughtThrowKeepsStdout)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    int exit_code = -1;
+    const std::string output = strip_ansi(run_command(executable + " --catch-throw", &exit_code));
+
+    EXPECT_EQ(exit_code, 1) << "The example returns 1 after it catches. Output: " << output;
+    EXPECT_TRUE(output.find("Caught: Thrown from MathSuite.Addition") != std::string::npos)
+        << "What main() prints after the catch should show. Output: " << output;
 }
 
 TEST_F(ExampleTests, FilterExampleEmptySelectionFails)
@@ -1111,7 +1133,17 @@ TEST_F(ExampleTests, DefaultMainTestsAreDiscoveredByCTest)
             EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
     }
 
-    // Test 3: a ctest test runs only its own test
+    // Test 3: a global environment that skips shows every test as skipped
+    {
+        scoped_env_var no_device("DEFAULT_MAIN_NO_DEVICE", "1");
+        const std::string output = run_ctest(" -R \"GreetingTests.SaysHello\"", exit_code);
+
+        EXPECT_EQ(exit_code, 0) << "A skip should not fail ctest. Output: " << output;
+        EXPECT_TRUE(output.find("GreetingTests.SaysHello (Skipped)") != std::string::npos)
+            << "The test never ran. Output: " << output;
+    }
+
+    // Test 4: a ctest test runs only its own test
     {
         const std::string output = run_ctest(" -V -R \"GreetingTests.SaysHello\"", exit_code);
 
@@ -1179,10 +1211,7 @@ TEST_F(ExampleTests, BasicExampleInteractiveHidesStdoutPrints)
     int status = 0;
     const std::string output = run_on_terminal(executable, "--gtest_repeat=2", status);
 
-    for (const char *marker : {"testcoe-printf-marker", "testcoe-std-print-marker"})
-        EXPECT_TRUE(output.find(marker) == std::string::npos) << marker << " should be hidden. Output: " << output;
-    EXPECT_TRUE(output.find("testcoe-stderr-marker") != std::string::npos) << "Missing stderr. Output: " << output;
-    EXPECT_TRUE(output.find("Test  Summary") != std::string::npos) << "Missing summary. Output: " << output;
+    expect_stdout_hidden(output);
 }
 #endif
 

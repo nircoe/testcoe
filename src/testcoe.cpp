@@ -1,4 +1,5 @@
 #include <testcoe.hpp>
+#include <testcoe/terminal_utils.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <charconv>
@@ -106,8 +107,15 @@ namespace testcoe
         init_helper();
     }
 
+    // A test that throws skips the listener's restore, and a user's main() may catch it and still print
+    struct stdout_restorer
+    {
+        ~stdout_restorer() { terminal::show_stdout(); }
+    };
+
     static int run_all_tests()
     {
+        const stdout_restorer restorer;
         s_program_started = false;
         int result = RUN_ALL_TESTS();
         const ::testing::UnitTest *unit_test = ::testing::UnitTest::GetInstance();

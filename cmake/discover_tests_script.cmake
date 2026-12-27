@@ -15,10 +15,9 @@ if(NOT result STREQUAL "0")
 endif()
 
 set(command_prefix "")
-foreach(part IN LISTS TESTCOE_EMULATOR)
+foreach(part IN LISTS TESTCOE_EMULATOR ITEMS "${TESTCOE_EXECUTABLE}")
     string(APPEND command_prefix " [==[${part}]==]")
 endforeach()
-string(APPEND command_prefix " [==[${TESTCOE_EXECUTABLE}]==]")
 
 set(tests "")
 string(REPLACE "\r" "" remaining "${output}\n")
@@ -30,7 +29,7 @@ while(NOT remaining STREQUAL "")
     string(SUBSTRING "${remaining}" ${next_line} -1 remaining)
 
     # SUITE.TEST. A typed test name generator can put any character after the first "/" of the suite.
-    if(NOT name MATCHES "^[^] \t[./]+[./](.*\\.)?[^] \t.[]+$")
+    if(NOT name MATCHES "^[^] \t[./]+(/.*)?\\.[^] \t.[]+$")
         continue()
     endif()
 
@@ -38,7 +37,7 @@ while(NOT remaining STREQUAL "")
         "add_test([==[${name}]==]${command_prefix} [==[--test=${name}]==])\n"
         "set_tests_properties([==[${name}]==] PROPERTIES\n"
         "    WORKING_DIRECTORY [==[${TESTCOE_WORKING_DIRECTORY}]==]\n"
-        "    SKIP_REGULAR_EXPRESSION [==[TESTS? SKIPPED\\. ALL THE REST PASSED]==]\n"
+        "    SKIP_REGULAR_EXPRESSION [==[TESTS? SKIPPED\\. (ALL THE REST PASSED|NONE RAN)]==]\n"
     )
     if(name MATCHES "(^|[./])DISABLED_")
         string(APPEND tests "    DISABLED TRUE\n")

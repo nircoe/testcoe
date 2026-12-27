@@ -103,6 +103,13 @@ namespace testcoe
         std::cout.rdbuf(m_original_cout_buf);
     }
 
+    void grid_test_listener::redraw_grid()
+    {
+        show_output();
+        print_grid();
+        hide_output();
+    }
+
     void grid_test_listener::set_status(const testing::TestInfo &test_info, test_status status)
     {
         const auto suite = m_suites.find(test_info.test_suite_name());
@@ -209,12 +216,7 @@ namespace testcoe
 
         set_status(test_info, test_status::running);
 
-        if (m_interactive)
-        {
-            show_output();
-            print_grid();
-            hide_output();
-        }
+        if (m_interactive) redraw_grid();
     }
 
     // GoogleTest holds its mutex here, so calling current_test_info() or current_test_suite() would deadlock
@@ -241,7 +243,18 @@ namespace testcoe
             m_failed_test_output[section].push_back(label_with_round("Setup or teardown") + ":\n" + text);
         }
         else if (test_part_result.skipped())
-            m_current_skip_output << location << ": Skipped\n" << test_part_result.message() << std::endl;
+        {
+            const std::string text = std::format("{}: Skipped\n{}\n", location, test_part_result.message());
+
+            if (m_in_test)
+            {
+                m_current_skip_output << text;
+                return;
+            }
+
+            const std::string &section = m_current_suite.empty() ? GLOBAL_SECTION : m_current_suite;
+            m_skipped_test_output[section].push_back("Setup or teardown:\n" + text);
+        }
     }
 
     void grid_test_listener::OnTestEnd(const testing::TestInfo &test_info)
@@ -279,12 +292,7 @@ namespace testcoe
 
         ++m_completed_tests;
 
-        if (m_interactive)
-        {
-            show_output();
-            print_grid();
-            hide_output();
-        }
+        if (m_interactive) redraw_grid();
     }
 
     void grid_test_listener::OnTestSuiteEnd(const testing::TestSuite &)
@@ -336,6 +344,16 @@ namespace testcoe
         else
             time_elapsed << seconds << " seconds";
 
+        // A global environment that skips runs no test at all
+        const bool none_ran = m_completed_tests == 0 && unit_test.ad_hoc_test_result().Skipped();
+        if (none_ran)
+        {
+            for (auto &[suite_name, cells] : m_suites)
+                for (auto &cell : cells)
+                    cell.status = test_status::skipped;
+            m_skipped_tests = m_total_tests;
+        }
+
         print_grid();
 
         std::cout << std::endl
@@ -350,7 +368,7 @@ namespace testcoe
                   << color::reset << std::endl
                   << "Time Elapsed: " << time_elapsed.str() << std::endl;
 
-        if (m_skipped_tests > 0) print_section(color::cyan, "Skipped Tests", m_skipped_test_output);
+        if (!m_skipped_test_output.empty()) print_section(color::cyan, "Skipped Tests", m_skipped_test_output);
 
         // The counts cover the last round only, this also holds failures from earlier rounds
         if (!m_failed_test_output.empty()) print_section(color::red, "Failed  Tests", m_failed_test_output);
@@ -389,7 +407,7 @@ namespace testcoe
         {
             std::cout << std::endl
                       << color::bold << color::cyan << m_skipped_tests << (m_skipped_tests == 1 ? " TEST" : " TESTS")
-                      << " SKIPPED. ALL THE REST PASSED!" << color::reset << std::endl;
+                      << " SKIPPED. " << (none_ran ? "NONE RAN." : "ALL THE REST PASSED!") << color::reset << std::endl;
         }
         else
         {

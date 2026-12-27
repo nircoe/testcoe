@@ -187,7 +187,8 @@ TESTCOE_SKIPPED_AS_FAILED=1 ./your_tests
 ```
 
 Any value other than empty or `0` turns it on.\
-A `GTEST_SKIP()` in a global environment counts too.
+A `GTEST_SKIP()` in a global environment counts too.\
+It runs no test, so every test shows as skipped, with the message in the summary.
 
 A test that Google Test skips because its suite setup failed shows as failed, not skipped.
 

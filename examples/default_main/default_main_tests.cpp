@@ -9,6 +9,19 @@ TESTCOE_DESCRIBE_SUITE(NumberTests, "Checks even numbers");
 TESTCOE_DESCRIBE_SUITE(LengthTests, "Checks greeting lengths");
 TESTCOE_DESCRIBE_SUITE(SizeTests, "Checks empty containers");
 
+class device_environment : public ::testing::Environment
+{
+public:
+    void SetUp() override
+    {
+        if (std::getenv("DEFAULT_MAIN_NO_DEVICE")) GTEST_SKIP() << "No device on this machine";
+    }
+};
+
+// GoogleTest owns and deletes it
+[[maybe_unused]] static ::testing::Environment *const g_device_environment =
+    ::testing::AddGlobalTestEnvironment(new device_environment());
+
 TEST(GreetingTests, SaysHello)
 {
     EXPECT_EQ(std::string("Hello, ") + "testcoe", "Hello, testcoe");
