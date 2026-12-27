@@ -25,6 +25,7 @@ endif()
 add_executable(basic_example
     main.cpp
     math_tests.cpp
+    output_tests.cpp
     string_tests.cpp
     vector_tests.cpp
 )
@@ -35,6 +36,13 @@ target_link_libraries(basic_example
     PRIVATE
         testcoe
 )
+
+if(MINGW AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 14)
+    target_link_libraries(basic_example
+        PRIVATE
+            stdc++exp
+    )
+endif()
 
 add_custom_target(run_basic_example
     COMMAND basic_example

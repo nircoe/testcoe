@@ -6,6 +6,7 @@ This example demonstrates the basic usage of testcoe to enhance your Google Test
 
 - `main.cpp` - Main program that initializes testcoe and runs the tests
 - `math_tests.cpp` - Test cases for mathematical operations
+- `output_tests.cpp` - A test that prints to stdout and stderr, only the stderr line shows up
 - `string_tests.cpp` - Test cases for string operations
 - `vector_tests.cpp` - Test cases for vector operations
 
@@ -40,7 +41,7 @@ cmake --build . --target run_basic_example
 
 ## Expected Output
 
-You should see a grid display showing the progress of all test suites (MathTest, StringTest, VectorTest)
+You should see a grid display showing the progress of all test suites (MathTest, OutputTest, StringTest, VectorTest)
 with color-coded status indicators:
 - `.` - Not run yet
 - `R` - Currently running

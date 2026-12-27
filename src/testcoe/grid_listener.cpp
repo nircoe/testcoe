@@ -89,6 +89,20 @@ namespace testcoe
         }
     }
 
+    void grid_test_listener::hide_output()
+    {
+        // Before the swap, so what cout still holds reaches the real stdout
+        terminal::hide_stdout();
+        std::cout.rdbuf(m_null_stream.rdbuf());
+    }
+
+    void grid_test_listener::show_output()
+    {
+        // Call before drawing, this can change the stdout handle that clear() uses on Windows
+        terminal::show_stdout();
+        std::cout.rdbuf(m_original_cout_buf);
+    }
+
     void grid_test_listener::set_status(const testing::TestInfo &test_info, test_status status)
     {
         const auto suite = m_suites.find(test_info.test_suite_name());
@@ -116,14 +130,14 @@ namespace testcoe
 
     grid_test_listener::~grid_test_listener()
     {
-        std::cout.rdbuf(m_original_cout_buf);
+        show_output();
         std::cerr.rdbuf(m_original_cerr_buf);
         delete m_original_listener;
     }
 
     void grid_test_listener::OnTestProgramStart(const testing::UnitTest &unit_test)
     {
-        std::cout.rdbuf(m_original_cout_buf);
+        show_output();
 
         // Outlives --gtest_repeat rounds, but not the run
         m_skipped_in_any_round = false;
@@ -155,7 +169,7 @@ namespace testcoe
 
         if (m_interactive) print_grid();
 
-        std::cout.rdbuf(m_null_stream.rdbuf());
+        hide_output();
         std::cerr.rdbuf(m_null_stream.rdbuf());
     }
 
@@ -197,9 +211,9 @@ namespace testcoe
 
         if (m_interactive)
         {
-            std::cout.rdbuf(m_original_cout_buf);
+            show_output();
             print_grid();
-            std::cout.rdbuf(m_null_stream.rdbuf());
+            hide_output();
         }
     }
 
@@ -267,9 +281,9 @@ namespace testcoe
 
         if (m_interactive)
         {
-            std::cout.rdbuf(m_original_cout_buf);
+            show_output();
             print_grid();
-            std::cout.rdbuf(m_null_stream.rdbuf());
+            hide_output();
         }
     }
 
@@ -305,7 +319,7 @@ namespace testcoe
 
     void grid_test_listener::OnTestProgramEnd(const testing::UnitTest &unit_test)
     {
-        std::cout.rdbuf(m_original_cout_buf);
+        show_output();
         std::cerr.rdbuf(m_original_cerr_buf);
 
         auto end_time = std::chrono::high_resolution_clock::now();

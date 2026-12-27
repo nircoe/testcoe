@@ -253,6 +253,19 @@ TEST_F(ExampleTests, BasicExampleNonInteractiveOutputHasNoDuplicateGridFrames)
                                << output;
 }
 
+TEST_F(ExampleTests, BasicExampleHidesStdoutPrints)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    const std::string output = run_command(executable);
+
+    for (const char *marker : {"testcoe-printf-marker", "testcoe-std-print-marker"})
+        EXPECT_TRUE(output.find(marker) == std::string::npos) << marker << " should be hidden. Output: " << output;
+    EXPECT_TRUE(output.find("testcoe-stderr-marker") != std::string::npos) << "Missing stderr. Output: " << output;
+    EXPECT_TRUE(output.find("Test  Summary") != std::string::npos) << "Missing summary. Output: " << output;
+}
+
 TEST_F(ExampleTests, FilterExampleRuns)
 {
     std::string executable = get_executable_path("filter");
@@ -640,6 +653,9 @@ TEST_F(ExampleTests, CrashExampleHandlesCrashes)
 
     EXPECT_TRUE(crash_output.find("END OF CRASH REPORT") != std::string::npos)
         << "Missing end-of-crash-report marker. Output: " << crash_output;
+
+    EXPECT_TRUE(crash_output.find("testcoe-crash-printf-marker") == std::string::npos)
+        << "printf output of the crashing test should stay hidden. Output: " << crash_output;
 
 #if TESTCOE_TEST_EXPECT_FUNCTION_NAMES
     EXPECT_TRUE(crash_output.find("testcoe_crash_example_null_write") != std::string::npos)
@@ -1074,7 +1090,7 @@ TEST_F(ExampleTests, BasicExampleInteractiveRepeatRedrawsBothRounds)
     const std::string output = run_on_terminal(executable, "--gtest_repeat=2", status);
 
     // The end of each round, plus the final grid
-    const std::string full_grid = "Completed: 13/13";
+    const std::string full_grid = "Completed: 14/14";
     std::size_t full_grid_count = 0;
     for (std::size_t pos = output.find(full_grid); pos != std::string::npos; pos = output.find(full_grid, pos + 1))
         ++full_grid_count;
@@ -1082,6 +1098,20 @@ TEST_F(ExampleTests, BasicExampleInteractiveRepeatRedrawsBothRounds)
     EXPECT_TRUE(WIFEXITED(status) && WEXITSTATUS(status) != 0)
         << "Basic example should exit non-zero. Output: " << output;
     EXPECT_EQ(full_grid_count, 3u) << "Expected a complete grid for both rounds. Output: " << output;
+}
+
+TEST_F(ExampleTests, BasicExampleInteractiveHidesStdoutPrints)
+{
+    std::string executable = get_executable_path("basic");
+    ASSERT_TRUE(executable_exists(executable)) << "Basic example executable not found: " << executable;
+
+    int status = 0;
+    const std::string output = run_on_terminal(executable, "--gtest_repeat=2", status);
+
+    for (const char *marker : {"testcoe-printf-marker", "testcoe-std-print-marker"})
+        EXPECT_TRUE(output.find(marker) == std::string::npos) << marker << " should be hidden. Output: " << output;
+    EXPECT_TRUE(output.find("testcoe-stderr-marker") != std::string::npos) << "Missing stderr. Output: " << output;
+    EXPECT_TRUE(output.find("Test  Summary") != std::string::npos) << "Missing summary. Output: " << output;
 }
 #endif
 

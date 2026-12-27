@@ -96,6 +96,8 @@ runners.
 - Grid visualization: real-time progress on interactive terminals.\
   When output is piped or redirected (e.g. CI logs), a single summary is printed instead.\
   On web, the grid updates live only under Node in a terminal.
+- Quiet grid: what tests write to stdout (`std::cout`, `printf`, `std::print`) is discarded while the grid runs.\
+  Writes to `stderr` such as `fprintf(stderr, ...)` stay visible, `std::cerr` is hidden.
 - Crash handling: stack traces when tests crash
 - Skipped tests: shown apart from failures, see [Skipped Tests](#skipped-tests)
 - Color support: automatic terminal detection
