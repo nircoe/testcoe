@@ -21,8 +21,7 @@ cmake --build .
 ## How to Run
 
 Run these from the `build` folder above.\
-In a repo root build the binary is
-`./examples/crash/crash_example`.
+In a repo root build the binary is `./examples/crash/crash_example`.
 
 By default only the non-crashing `BasicTests` and `DeathFilterTests` run.\
 The `CrashTests` suite is excluded:
@@ -32,8 +31,7 @@ The `CrashTests` suite is excluded:
 ```
 
 To run crash tests, pass one of these flags as the first argument.\
-`--gtest_filter` has no effect here,
-because `main.cpp` always runs with its own filter.
+`--gtest_filter` has no effect here, because `main.cpp` always runs with its own filter.
 
 - `--run-segfault` - `CrashTests.SegmentationFault`
 - `--run-abort` - `CrashTests.Abort`
@@ -43,6 +41,7 @@ because `main.cpp` always runs with its own filter.
 - `--run-short-source`, `--run-missing-source` - `CrashTests.ShortSourceFile` and `MissingSourceFile`, crashes
   whose source file is too short or doesn't exist
 - `--run-joined-source` - `CrashTests.JoinedSourcePath`, a crash whose source path has a directory joined in front
+- `--run-heap-corruption` - `CrashTests.HeapCorruption`
 - `--run-crash-suite` - the whole `CrashTests` suite
 - `--run-death-test` - `CrashTests.AbortDeathTest`
 - `--run-exit-death-test` - `CrashTests.ExitDeathTest`
@@ -65,8 +64,8 @@ cmake --build . --target run_crash_example_DivideByZero
 The targets are `run_crash_example_SegmentationFault`, `run_crash_example_DivideByZero`,
 `run_crash_example_Abort`, `run_crash_example_RaiseSigfpe`, `run_crash_example_RaiseSigill`,
 `run_crash_example_RaiseSigterm`, `run_crash_example_RaiseSigint`, `run_crash_example_ShortSourceFile`,
-`run_crash_example_MissingSourceFile`, `run_crash_example_JoinedSourcePath`, `run_crash_example_AbortDeathTest`
-and `run_crash_example_ExitDeathTest`.
+`run_crash_example_MissingSourceFile`, `run_crash_example_JoinedSourcePath`, `run_crash_example_HeapCorruption`,
+`run_crash_example_AbortDeathTest` and `run_crash_example_ExitDeathTest`.
 
 ## Available Crash Tests
 
@@ -81,6 +80,8 @@ and `run_crash_example_ExitDeathTest`.
   stack trace has no snippet
 - `JoinedSourcePath` - crash with a broken source path.\
   With the std::stacktrace backend on Linux, testcoe repairs it and prints the snippet
+- `HeapCorruption` - writes past a heap block while a second thread is running.\
+  On Linux the crash report can hang, and testcoe ends the process after 30 seconds
 - `AbortDeathTest` - Regression test for gtest's `EXPECT_DEATH` under testcoe (never skipped, only runs with
   `--run-death-test`)
 - `ExitDeathTest` - Same check with gtest's threadsafe death test style, where the child ends with `exit()`

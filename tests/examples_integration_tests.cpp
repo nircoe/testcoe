@@ -1373,6 +1373,23 @@ TEST_F(ExampleTests, CrashExampleSurvivesFailedSymbolLookup)
 }
 #endif
 
+#ifdef __linux__
+TEST_F(ExampleTests, CrashExampleEndsAfterHeapCorruption)
+{
+    std::string executable = get_executable_path("crash");
+    ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
+
+    scoped_env_var hook("TESTCOE_TEST_HOOK", "crash_timeout=2");
+    int status = 0;
+    const std::string output = run_on_terminal(executable, "--run-heap-corruption", status);
+
+    EXPECT_TRUE(output.find("TEST TERMINATED BY SIGNAL") != std::string::npos)
+        << "Missing crash termination message. Output: " << output;
+    ASSERT_TRUE(WIFSIGNALED(status)) << "The time limit should end the process. Status: " << status;
+    EXPECT_EQ(WTERMSIG(status), SIGALRM) << "Output: " << output;
+}
+#endif
+
 #if TESTCOE_TEST_EXPECT_SOURCE_LOCATIONS
 TEST_F(ExampleTests, CrashExampleSurvivesUnreadableSource)
 {
