@@ -88,8 +88,10 @@ namespace testcoe
     {
         namespace
         {
+            constexpr unsigned int CRASH_TIMEOUT_SECONDS = 30;
+
             // Set at install time, because reading the hook allocates and the signal handler can't
-            unsigned int g_crash_timeout = 0;
+            unsigned int g_crash_timeout = CRASH_TIMEOUT_SECONDS;
 
             std::uintptr_t get_fault_pc([[maybe_unused]] void *context)
             {
@@ -127,7 +129,8 @@ namespace testcoe
         if (!s_time_limit_started)
         {
             // Ignoring first drops a waiting SIGALRM and the program's own handler. The default action comes
-            // back only after alarm() replaced any timer the program had, and unblocking comes last.
+            // back only after alarm() replaced the program's alarm() or setitimer() timer, and unblocking comes
+            // last.
             ::signal(SIGALRM, SIG_IGN);
             alarm(internal::g_crash_timeout);
             ::signal(SIGALRM, SIG_DFL);
@@ -210,7 +213,8 @@ namespace testcoe
         signal(SIGILL, signal_handler);
     #endif
 #else
-        internal::g_crash_timeout = static_cast<unsigned int>(internal::hook_value("crash_timeout").value_or(30));
+        internal::g_crash_timeout =
+            static_cast<unsigned int>(internal::hook_value("crash_timeout").value_or(internal::CRASH_TIMEOUT_SECONDS));
 
         struct sigaction action{};
         action.sa_sigaction = signal_handler;

@@ -99,8 +99,11 @@ Catches crashes and prints a stack trace, using the stack_trace module below.
 - Linux and macOS: `sigaction` handlers (SIGSEGV, SIGABRT, etc.) read the faulting PC from `ucontext`
 - Linux and macOS: the handler first starts a 30 second `alarm()`, so a report that hangs still ends the process
   (a crash inside `malloc` leaves the heap lock held).\
+  The 30 seconds cover the report and the cleanup that `exit()` runs after it.\
   It drops the program's own `SIGALRM` handler and unblocks the signal.\
-  Code still running in another thread can cancel the limit with `alarm()` or `SIGALRM`
+  Code that still runs, including that cleanup, can cancel the limit with `alarm()` or `SIGALRM`.\
+  On Linux, a `timer_create()` timer of the program that sends `SIGALRM` keeps running, and its next tick ends the
+  process during the report
 - Windows: `signal()` handlers, which also cover `raise()`
 - MSVC registers all six signals this way, and takes the fault address for SIGSEGV/SIGFPE/SIGILL from the CRT
   exception pointers
