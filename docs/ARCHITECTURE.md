@@ -11,27 +11,27 @@ It provides a `main()`, and `<testcoe.hpp>` declares the API.
 <div align="center"><table><tr><td align="left">
 
 ```
-        ┌─────────────────────────────────────┐
-        │          Test Application           │
-        │         (Your Google Tests)         │
-        └──────────────────┬──────────────────┘
-                           │
-        ┌──────────────────▼──────────────────┐
-        │               testcoe               │
-        │       (Main Interface & API)        │
-        └──────────────────┬──────────────────┘
-                           │
-        ┌──────────────────│──────────────────┐
-        │                  │                  │
-┌───────▼───────┐   ┌──────▼──────┐    ┌──────▼──────┐
-│ GridListener  │   │SignalHandler│    │TerminalUtils│
-│ (Visual Grid) │   │  (Crashes)  │    │  (Terminal) │
-└───────────────┘   └──────┬──────┘    └─────────────┘
-                           │
-                 ┌─────────▼─────────┐
-                 │    stack_trace    │
-                 │    (internal)     │
-                 └───────────────────┘
+                ┌─────────────────────────────────────┐
+                │           Test Application          │
+                │         (Your Google Tests)         │
+                └──────────────────┬──────────────────┘
+                                   │
+                ┌──────────────────▼──────────────────┐
+                │               testcoe               │
+                │        (Main Interface & API)       │
+                └──────────────────┬──────────────────┘
+                                   │
+           ┌───────────────────────│───────────────────────┐
+           │                       │                       │
+┌──────────▼──────────┐   ┌────────▼────────┐   ┌──────────▼──────────┐
+│  grid_test_listener │   │  signal_handler │   │       terminal      │
+│    (Visual Grid)    │   │    (Crashes)    │   │       (Output)      │
+└─────────────────────┘   └────────┬────────┘   └─────────────────────┘
+                                   │
+                         ┌─────────▼─────────┐
+                         │    stack_trace    │
+                         │     (internal)    │
+                         └───────────────────┘
 ```
 
 </td></tr></table></div>
@@ -78,7 +78,7 @@ The target needs testcoe's `main()` or `run_main()`, and the call goes in the di
 - Before the target is built, and with a multi-config generator without `ctest -C`, CTest has one
   `<target>_NOT_BUILT` test
 
-### GridListener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
+### grid_test_listener (`include/testcoe/grid_listener.hpp`, `src/testcoe/grid_listener.cpp`)
 
 A Google Test event listener that draws the grid.
 
@@ -92,7 +92,7 @@ A Google Test event listener that draws the grid.
 - Swaps the `std::cerr` buffer for the whole run, `stderr` writes such as `fprintf` stay visible
 - Shows execution time
 
-### SignalHandler (`include/testcoe/signal_handler.hpp`, `src/testcoe/signal_handler.cpp`)
+### signal_handler (`include/testcoe/signal_handler.hpp`, `src/testcoe/signal_handler.cpp`)
 
 Catches crashes and prints a stack trace, using the stack_trace module below.
 
@@ -128,7 +128,7 @@ The cache variable `TESTCOE_STACKTRACE_BACKEND` (`std`, `execinfo`, `none`) over
 With `std`, libbacktrace can return `<build dir>//<absolute path>` for Clang builds.\
 testcoe takes the absolute part when only that file opens.
 
-### TerminalUtils (`include/testcoe/terminal_utils.hpp`, `src/testcoe/terminal_utils.cpp`)
+### terminal (`include/testcoe/utils/terminal.hpp`, `src/testcoe/utils/terminal.cpp`)
 
 Cross-platform terminal operations.
 
@@ -144,14 +144,14 @@ Cross-platform terminal operations.
    - The default `main()`, or the user's own, calls `testcoe::run_main()`, which parses the flags and calls `init()`
    - A user's `main()` can call `testcoe::init()` directly
    - Google Test is initialized
-   - GridListener is installed
+   - `grid_test_listener` is installed
    - Signal handlers are registered
    - A one-time warm-up capture runs to initialize stack trace state
 
 2. **Test Execution**:
    - `run_main()` or the user calls `testcoe::run()`
    - Google Test begins execution
-   - GridListener receives events:
+   - `grid_test_listener` receives events:
      - `OnTestProgramStart` - Reset counts, build the grid from the tests that will run, hide stdout and redirect
        `std::cerr`, so test output doesn't break it
      - `OnTestIterationStart` - Reset counts, grid and skip messages for a new round, keep failure messages and

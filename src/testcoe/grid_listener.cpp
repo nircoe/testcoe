@@ -1,7 +1,7 @@
 #include <testcoe/grid_listener.hpp>
 #include <testcoe/signal_handler.hpp>
-#include <testcoe/terminal_utils.hpp>
 #include <testcoe/test_hooks.hpp>
+#include <testcoe/utils/terminal.hpp>
 #include <algorithm>
 #include <format>
 #include <iomanip>

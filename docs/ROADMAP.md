@@ -9,6 +9,7 @@
 - Breaking: a run that selects no tests now fails
 - Breaking: `testcoe` is now an interface target and the library file is `testcoe_core`
 - Breaking: the CMake install rules are removed
+- Breaking: `<testcoe/terminal_utils.hpp>` is now `<testcoe/utils/terminal.hpp>`
 - `--help`, `--list`, `--suite=`, `--test=` and `--repeat=` flags, `run_main()` and `TESTCOE_DESCRIBE_SUITE`
 - `testcoe_discover_tests()` adds each test to CTest
 - `printf` and `std::print` output from tests stays out of the grid
@@ -37,8 +38,8 @@
 
 ## Feature Requests
 
-Have an idea for testcoe? Please open an issue on GitHub with the "enhancement" label.
-Or email games@nircoe.com
+Have an idea for testcoe?\
+Please open an issue on GitHub with the "enhancement" label, or email games@nircoe.com.
 
 ## Versioning
 

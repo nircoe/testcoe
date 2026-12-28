@@ -8,7 +8,7 @@ Visual test progress and crash handling for Google Test.
 
 ## What is testcoe?
 
-testcoe adds a real-time test grid and crash reports to Google Test:
+testcoe adds a real-time test grid and crash reports to [Google Test](https://github.com/google/googletest):
 
 ```
 Running 12 tests... Completed: 6/12 (P: 4, F: 1, S: 1)
