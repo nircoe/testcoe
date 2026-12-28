@@ -21,8 +21,7 @@ cmake --build .
 ## How to Run
 
 Run these from the `build` folder above.\
-In a repo root build the binary is
-`./examples/crash/crash_example`.
+In a repo root build the binary is `./examples/crash/crash_example`.
 
 By default only the non-crashing `BasicTests` and `DeathFilterTests` run.\
 The `CrashTests` suite is excluded:
@@ -32,8 +31,7 @@ The `CrashTests` suite is excluded:
 ```
 
 To run crash tests, pass one of these flags as the first argument.\
-`--gtest_filter` has no effect here,
-because `main.cpp` always runs with its own filter.
+`--gtest_filter` has no effect here, because `main.cpp` always runs with its own filter.
 
 - `--run-segfault` - `CrashTests.SegmentationFault`
 - `--run-abort` - `CrashTests.Abort`

@@ -58,22 +58,25 @@ All pull requests are automatically tested on:
 
 ### Coverage
 
-The Linux coverage job builds with GCC Debug and `--coverage`, runs `testcoe_tests`, and reports with `gcovr`.
-The tests run the example binaries as subprocesses, so their coverage of `src/` counts too.
-The report covers `src/` and `include/` only. The job fails below a floor: lines 95%, functions 97%, branches 89%.
-The floor sits just under the current numbers. Raise it when coverage goes up.
+The Linux coverage job builds with GCC Debug and `--coverage`, runs `testcoe_tests`, and reports with `gcovr`.\
+The tests run the example binaries as subprocesses, so their coverage of `src/` counts too.\
+The report covers `src/` and `include/` only.\
+The job fails below a floor: lines 95%, functions 97%, branches 89%.\
+The floor sits just under the current numbers, raise it when coverage goes up.
 
 - The job summary has a per-file table of line, function and branch coverage.
 - The full HTML report is one file with per-line detail and opens in the browser.
-- On PRs from this repo, a comment shows the totals and links the report. It updates in place on each push.
+- On PRs from this repo, a comment shows the totals and links the report.\
+  It updates in place on each push.\
   PRs from forks and from Dependabot get no comment, their token is read-only.
 
 Check that the lines you add or change are covered by your tests, or say why not in the PR.
 
 Some paths can't be reached by running an example, such as the elapsed-time wording for runs over a minute or a
-failed symbol lookup in a crash report. For those, `src/testcoe/test_hooks.hpp` reads the env var
-`TESTCOE_TEST_HOOK` (`name` or `name=value`). It is compiled in only when `TESTCOE_BUILD_TESTS` is ON, so
-shipped builds ignore it. Current hooks: `elapsed_seconds=<n>` and `dladdr_fail`.
+failed symbol lookup in a crash report.\
+For those, `src/testcoe/test_hooks.hpp` reads the env var `TESTCOE_TEST_HOOK` (`name` or `name=value`).\
+It is compiled in only when `TESTCOE_BUILD_TESTS` is ON, so shipped builds ignore it.\
+Current hooks: `elapsed_seconds=<n>`, `dladdr_fail` and `crash_timeout=<n>`.
 
 ## Making Changes
 
@@ -92,7 +95,6 @@ shipped builds ignore it. Current hooks: `elapsed_seconds=<n>` and `dladdr_fail`
 
 ### Pull Request Process
 
-- Open a PR from a feature branch against `main`
 - Update the docs in the same PR
 
 ### Commit Messages

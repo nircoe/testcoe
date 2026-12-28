@@ -97,6 +97,10 @@ A Google Test event listener that draws the grid.
 Catches crashes and prints a stack trace, using the stack_trace module below.
 
 - Linux and macOS: `sigaction` handlers (SIGSEGV, SIGABRT, etc.) read the faulting PC from `ucontext`
+- Linux and macOS: the handler first starts a 30 second `alarm()`, so a report that hangs still ends the process
+  (a crash inside `malloc` leaves the heap lock held).\
+  It drops the program's own `SIGALRM` handler and unblocks the signal.\
+  Code still running in another thread can cancel the limit with `alarm()` or `SIGALRM`
 - Windows: `signal()` handlers, which also cover `raise()`
 - MSVC registers all six signals this way, and takes the fault address for SIGSEGV/SIGFPE/SIGILL from the CRT
   exception pointers
