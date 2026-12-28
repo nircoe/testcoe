@@ -1,4 +1,4 @@
-#include <testcoe/terminal_utils.hpp>
+#include <testcoe/utils/terminal.hpp>
 
 #ifdef _WIN32
     #include <fcntl.h>

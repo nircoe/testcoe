@@ -1,5 +1,5 @@
 #include <testcoe.hpp>
-#include <testcoe/terminal_utils.hpp>
+#include <testcoe/utils/terminal.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <charconv>

@@ -2,7 +2,7 @@
 
 #include <testcoe/grid_listener.hpp>
 #include <testcoe/signal_handler.hpp>
-#include <testcoe/terminal_utils.hpp>
+#include <testcoe/utils/terminal.hpp>
 #include <string>
 
 namespace testcoe
