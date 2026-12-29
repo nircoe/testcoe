@@ -88,7 +88,7 @@ testcoe_discover_tests(your_test_executable)
 ## Documentation
 
 - [`include/testcoe.hpp`](include/testcoe.hpp): the API, including when a run fails
-- [Examples](examples/): grid, crash, filter and default `main()` programs
+- [Examples](examples/): API misuse, grid, crash, filter and default `main()` programs
 - [Architecture](docs/ARCHITECTURE.md): how testcoe works
 - [Contributing](docs/CONTRIBUTING.md): build, test and PR rules
 - [Roadmap](docs/ROADMAP.md): version history and planned features

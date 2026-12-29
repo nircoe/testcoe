@@ -52,7 +52,8 @@ Keep `main.cpp` alone in that library.
 On a crash it restores the `std::cout` and `std::cerr` buffers and prints the report to `std::cerr`.\
 The stdout file descriptor stays on the null device, so hidden output never follows the report.
 
-- Linux and macOS: `sigaction` handlers (SIGSEGV, SIGABRT, etc.) read the faulting PC from `ucontext`
+- Linux and macOS: `sigaction` handlers (SIGSEGV, SIGABRT, SIGFPE, SIGILL, SIGTERM, SIGINT) read the faulting PC from
+  `ucontext`
 - Linux and macOS: the handler first starts a 30 second `alarm()`, so a report that hangs still ends the process
   (a crash inside `malloc` leaves the heap lock held).\
   The 30 seconds cover the report and the cleanup that `exit()` runs after it.\
