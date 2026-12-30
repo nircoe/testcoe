@@ -12,10 +12,11 @@
 //   With your own init(), --gtest_help and --gtest_list_tests run no tests and still return 0.
 // - SetUpTestSuite(), TearDownTestSuite() or a global environment fails, the summary lists it.
 // - A test or a global environment skips and TESTCOE_SKIPPED_AS_FAILED is set (not empty or "0").
-//   Without it, skips don't change the result. A test skipped because its suite setup failed counts as failed.
+//   Without it, skips don't change the result. A test skipped because its suite or global setup failed counts
+//   as failed.
 //
 // With --gtest_repeat or GTEST_REPEAT the grid and counts show the last round.
-// Failures and skips from every round still count, and failures are listed with their round.
+// Failures from every round still count and are listed with their round. With TESTCOE_SKIPPED_AS_FAILED, so do skips.
 //
 // While tests run, their stdout (std::cout, printf, std::print) is discarded and std::cerr is hidden.
 // Other writes to stderr, such as fprintf(stderr, ...), stay visible.

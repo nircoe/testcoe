@@ -18,7 +18,7 @@ VectorTests  ..    (0/2)
 ```
 
 When a test crashes, you get a stack trace instead of a silent failure.\
-What your tests print to stdout is hidden while the grid runs.
+What your tests print to stdout or `std::cerr` is hidden while the grid runs.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ What your tests print to stdout is hidden while the grid runs.
 - CMake 3.22+
 - [Google Test](https://github.com/google/googletest) v1.16.0, fetched automatically
 - File:line and source snippets in crash reports need `std::stacktrace` (GCC 13+, MSVC).\
-  Elsewhere you get function names and addresses
+  Elsewhere the report has less detail
 
 ## Install
 

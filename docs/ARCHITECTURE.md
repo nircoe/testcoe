@@ -38,7 +38,7 @@ Keep `main.cpp` alone in that library.
 - Tracks each test that will run (filtered, disabled and other-shard tests are left out)
 - Redraws the grid as tests start and end on interactive terminals.\
   When output is piped or redirected (e.g. CI logs), draws it only once, in the final summary
-- Collects failure output and skip messages, each shown in its own summary section with the execution time
+- Shows the execution time in the summary, with failure output and skip messages in their own sections
 - A failure outside any test is listed under the suite or `Global environment`
 - A test that fails and then skips counts as failed
 - If a global environment skips and no test runs, every test counts as skipped
@@ -69,7 +69,7 @@ The stdout file descriptor stays on the null device, so hidden output never foll
 
 ## Stack Traces (`src/testcoe/stack_trace.cpp`)
 
-The trace starts at the faulting frame, testcoe's own handler frames are dropped.\
+When the fault address is known, the trace starts at the faulting frame and testcoe's own handler frames are dropped.\
 A warm-up capture in `init()` sets up the backend before any crash.\
 Each frame is one line, `#N 0xADDR in <function> at <file>:<line> [<object>]`, with empty fields dropped.
 

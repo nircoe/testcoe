@@ -10,6 +10,7 @@ cmake --build build
 ./build/tests/testcoe_tests
 ```
 
+With MSVC the binary is `build/tests/Debug/testcoe_tests.exe`.\
 The tests run the example binaries as subprocesses, so tests require examples ON.
 
 ## Coverage
