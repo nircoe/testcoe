@@ -6,8 +6,14 @@ The API and when a run fails are described in [`include/testcoe.hpp`](../include
 
 ## Public API (`src/testcoe.cpp`)
 
-`init()` initializes Google Test, installs the grid listener and registers the signal handlers.\
-In a death test child it only initializes Google Test.\
+`init()` applies the `TESTCOE_*` variables, initializes Google Test, installs the grid listener and registers the signal
+handlers.\
+A variable changes a flag only while the flag holds what Google Test set from its own environment variables, so a value
+set in code stays.\
+The command line is parsed after, so it wins.\
+`init(argc, argv)` also makes `threadsafe` the default death test style.\
+In a death test child it skips the listener and the signal handlers.\
+On Windows, `init()` without arguments reads the child's filter and death test flag from the command line.\
 There, `run()` with a filter leaves Google Test's own filter in place, and `run_main()` accepts the `--gtest_*` flags
 that Google Test starts the child with.
 

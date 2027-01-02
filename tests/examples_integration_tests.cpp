@@ -2,7 +2,9 @@
 #include <chrono>
 #include <csignal>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -55,6 +57,14 @@ public:
 
 class ExampleTests : public ::testing::Test
 {
+    // A developer or CI shell may have these set, and they change what the examples do
+    scoped_env_var m_filter{"TESTCOE_FILTER", ""};
+    scoped_env_var m_output{"TESTCOE_OUTPUT", ""};
+    scoped_env_var m_shuffle{"TESTCOE_SHUFFLE", ""};
+    scoped_env_var m_random_seed{"TESTCOE_RANDOM_SEED", ""};
+    scoped_env_var m_also_run_disabled{"TESTCOE_ALSO_RUN_DISABLED_TESTS", ""};
+    scoped_env_var m_death_test_style{"GTEST_DEATH_TEST_STYLE", ""};
+
 protected:
     std::string run_command(const std::string &command, int *exit_code_out = nullptr)
     {
@@ -617,6 +627,9 @@ TEST_F(ExampleTests, CrashExampleDeathTestPassesCleanly)
     std::string executable = get_executable_path("crash");
     ASSERT_TRUE(executable_exists(executable)) << "Crash example executable not found: " << executable;
 
+    // The default is threadsafe, and the crash handlers only collide with a fast child
+    scoped_env_var style("GTEST_DEATH_TEST_STYLE", "fast");
+
     int exit_code = -1;
     std::string output = run_command(executable + " --run-death-test", &exit_code);
 
@@ -876,7 +889,7 @@ TEST_F(ExampleTests, DefaultMainRunsSelectedTests)
         for (const char *row : {"GreetingTests             PP (2/2)", "Numbers/NumberTests       PPP (3/3)",
                                 "ChildFilterTests          PP (2/2)", "GreetingTests/LengthTests PP (2/2)",
                                 "SizeTests/0               P (1/1)", "SizeTests/1               P (1/1)",
-                                "SkipTests                 S (1/1)"})
+                                "SkipTests                 S (1/1)", "DeathStyleTests           PP (2/2)"})
             EXPECT_TRUE(output.find(row) != std::string::npos) << "Missing " << row << ". Output: " << output;
     }
 
@@ -967,12 +980,13 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
         const std::string output = strip_ansi(run_command(executable + arguments, &exit_code));
 
         EXPECT_EQ(exit_code, 0) << "--help should exit 0. Output: " << output;
-        for (const char *text : {"Usage: default_main_example", "--help", "--suite=NAME", "--test=SUITE.TEST",
-                                 "--repeat=N", "--list", "GreetingTests              Builds greeting messages\n",
-                                 "Numbers/NumberTests        Checks even numbers\n",
-                                 "GreetingTests/LengthTests  Checks greeting lengths\n",
-                                 "SizeTests/1                Checks empty containers\n", "ChildFilterTests\n",
-                                 "SkipTests\n", "Numbers/DISABLED_OddTests\n"})
+        for (const char *text :
+             {"Usage: default_main_example", "--help", "--suite=NAME", "--test=SUITE.TEST", "--filter=PATTERN",
+              "--repeat=N", "--list", "GreetingTests              Builds greeting messages\n",
+              "Numbers/NumberTests        Checks even numbers\n",
+              "GreetingTests/LengthTests  Checks greeting lengths\n",
+              "SizeTests/1                Checks empty containers\n", "ChildFilterTests\n", "SkipTests\n",
+              "DeathStyleTests\n", "Numbers/DISABLED_OddTests\n"})
             EXPECT_TRUE(output.find(text) != std::string::npos) << "Missing " << text << ". Output: " << output;
         for (const std::string &text :
              {grid_marker, std::string("--gtest_"), std::string("Installing signal handlers")})
@@ -992,6 +1006,8 @@ TEST_F(ExampleTests, DefaultMainHelpAndList)
                           "ChildFilterTests.StaysOutOfDeathTestChild\n"
                           "ChildFilterTests.ExitDeathTest\n"
                           "SkipTests.NeedsAudioDevice\n"
+                          "DeathStyleTests.ChildHasOtherThreads\n"
+                          "DeathStyleTests.MatchesExpectedStyle\n"
                           "Numbers/NumberTests.IsEven/0\n"
                           "Numbers/NumberTests.IsEven/1\n"
                           "Numbers/NumberTests.IsEven/2\n"
@@ -1043,6 +1059,11 @@ TEST_F(ExampleTests, DefaultMainRejectsBadArguments)
         {"--suite=GreetingTests ", "--test=GreetingTests.SaysHello"},
         {"--test=GreetingTests.SaysHello ", "--suite=GreetingTests"},
         {"--repeat=2 ", "--repeat=3"},
+        {"", "--filter="},
+        {"--filter=GreetingTests.SaysHello ", "--filter=NumberTests.IsEven"},
+        {"--suite=GreetingTests ", "--filter=NumberTests.IsEven"},
+        {"--filter=GreetingTests.SaysHello ", "--suite=GreetingTests"},
+        {"--filter=GreetingTests.SaysHello ", "--test=GreetingTests.SaysHello"},
         {"", "--gtest_fliter=X"},
         {"", "--gtest_repeat=2"},
         {"", "\"--gtest_filter=A.*\""},
@@ -1067,10 +1088,10 @@ TEST_F(ExampleTests, DefaultMainRejectsBadArguments)
         EXPECT_TRUE(error_line.find("\"" + name + "\"") != std::string::npos)
             << "The error should name " << entry.bad << ". Output: " << output;
         const bool is_pattern = name.find_first_of("*?:") != std::string::npos || name == "--suite=-A";
-        if (is_pattern && !name.starts_with("--gtest_"))
+        if (is_pattern && (name.starts_with("--suite=") || name.starts_with("--test=")))
         {
-            EXPECT_TRUE(error_line.find("GTEST_FILTER") != std::string::npos)
-                << entry.bad << " should point to GTEST_FILTER. Output: " << output;
+            EXPECT_TRUE(error_line.find("use --filter= for it") != std::string::npos)
+                << entry.bad << " should point to --filter=. Output: " << output;
         }
         EXPECT_TRUE(output.find("Run with --help") != std::string::npos)
             << entry.bad << ": missing the --help line. Output: " << output;
@@ -1166,7 +1187,204 @@ TEST_F(ExampleTests, DefaultMainDeathTestChildKeepsItsFilter)
     EXPECT_EQ(exit_code, 0) << "The death test should pass in both rounds. Output: " << output;
 }
 
+TEST_F(ExampleTests, DefaultMainReadsTestcoeVariables)
+{
+    std::string executable = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
+
+    int exit_code = -1;
+
+    // Test 1: TESTCOE_FILTER narrows the grid
+    {
+        scoped_env_var filter("TESTCOE_FILTER", "GreetingTests.*");
+        const std::string output = strip_ansi(run_command(executable, &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The selection should pass. Output: " << output;
+        EXPECT_TRUE(output.find("GreetingTests PP (2/2)") != std::string::npos) << "Wrong cells. Output: " << output;
+        EXPECT_TRUE(output.find("NumberTests") == std::string::npos) << "Unexpected suite. Output: " << output;
+    }
+
+    // Test 2: TESTCOE_OUTPUT writes the file, which holds the seed only when shuffle is on
+    {
+        const std::string path = ::testing::TempDir() + "testcoe_variables.xml";
+        std::remove(path.c_str());
+        scoped_env_var xml_output("TESTCOE_OUTPUT", "xml:" + path);
+        scoped_env_var shuffle("TESTCOE_SHUFFLE", "1");
+        scoped_env_var seed("TESTCOE_RANDOM_SEED", "1234");
+        const std::string output = strip_ansi(run_command(executable, &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "All tests should pass. Output: " << output;
+        std::stringstream xml;
+        xml << std::ifstream(path).rdbuf();
+        EXPECT_TRUE(xml.str().find("random_seed=\"1234\"") != std::string::npos)
+            << "Missing the XML file or its seed. File: " << xml.str() << " Output: " << output;
+        std::remove(path.c_str());
+    }
+
+    // Test 3: TESTCOE_ALSO_RUN_DISABLED_TESTS runs the disabled test
+    {
+        scoped_env_var run_disabled("TESTCOE_ALSO_RUN_DISABLED_TESTS", "1");
+        const std::string output = strip_ansi(run_command(executable + " --suite=GreetingTests", &exit_code));
+
+        EXPECT_EQ(exit_code, 1) << "The disabled test always fails. Output: " << output;
+        EXPECT_TRUE(output.find("DISABLED_AlwaysFails") != std::string::npos) << "Missing it. Output: " << output;
+    }
+
+    // Test 4: TESTCOE_ wins over GTEST_, for a string and for a bool turned off with "0"
+    {
+        scoped_env_var gtest_filter("GTEST_FILTER", "SkipTests.*");
+        scoped_env_var filter("TESTCOE_FILTER", "GreetingTests.*");
+        scoped_env_var gtest_run_disabled("GTEST_ALSO_RUN_DISABLED_TESTS", "1");
+        scoped_env_var run_disabled("TESTCOE_ALSO_RUN_DISABLED_TESTS", "0");
+        const std::string output = strip_ansi(run_command(executable, &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The disabled test should stay off. Output: " << output;
+        EXPECT_TRUE(output.find("GreetingTests PP (2/2)") != std::string::npos) << "Wrong cells. Output: " << output;
+        EXPECT_TRUE(output.find("SkipTests") == std::string::npos) << "GTEST_FILTER should lose. Output: " << output;
+    }
+
+    // Test 5: --suite wins over TESTCOE_FILTER
+    {
+        scoped_env_var filter("TESTCOE_FILTER", "GreetingTests.*");
+        const std::string output = strip_ansi(run_command(executable + " --suite=ChildFilterTests", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The selected suite should pass. Output: " << output;
+        EXPECT_TRUE(output.find("ChildFilterTests PP (2/2)") != std::string::npos)
+            << "Missing the --suite selection. Output: " << output;
+        EXPECT_TRUE(output.find("GreetingTests") == std::string::npos)
+            << "TESTCOE_FILTER should lose to --suite. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, DefaultMainFilterFlag)
+{
+    std::string executable = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
+
+    int exit_code = -1;
+
+    // Test 1: the pattern narrows the grid and wins over both variables
+    {
+        scoped_env_var gtest_filter("GTEST_FILTER", "SkipTests.*");
+        scoped_env_var filter("TESTCOE_FILTER", "SkipTests.*");
+        const std::string output = strip_ansi(run_command(executable + " \"--filter=Greeting*.*-*/*\"", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The selection should pass. Output: " << output;
+        EXPECT_TRUE(output.find("GreetingTests PP (2/2)") != std::string::npos) << "Wrong cells. Output: " << output;
+        for (const char *suite : {"SkipTests", "NumberTests", "LengthTests"})
+            EXPECT_TRUE(output.find(suite) == std::string::npos) << "Unexpected " << suite << ". Output: " << output;
+    }
+
+    // Test 2: a death test passes, and its child keeps its own filter
+    {
+        const std::string output = strip_ansi(run_command(executable + " \"--filter=ChildFilterTests.*\"", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The death test should pass. Output: " << output;
+        EXPECT_TRUE(output.find("ChildFilterTests PP (2/2)") != std::string::npos) << "Wrong cells. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, FilterExampleTestcoeFilterPrecedence)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    scoped_env_var filter("TESTCOE_FILTER", "MathSuite.*");
+    int exit_code = -1;
+
+    // Test 1: the command-line flag, run_suite() and a flag set before init() all win
+    for (const char *arguments :
+         {" --all \"--gtest_filter=StringSuite.*\"", " --suite=StringSuite", " --filter-before-init"})
+    {
+        const std::string output = strip_ansi(run_command(executable + arguments, &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << arguments << " should pass. Output: " << output;
+        EXPECT_TRUE(output.find("StringSuite PPP (3/3)") != std::string::npos)
+            << arguments << ": wrong cells. Output: " << output;
+        EXPECT_TRUE(output.find("MathSuite P") == std::string::npos)
+            << arguments << ": TESTCOE_FILTER should lose. Output: " << output;
+    }
+
+    // Test 2: init() without arguments reads the variable too
+    {
+        const std::string output = strip_ansi(run_command(executable + " --init-without-arguments", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "MathSuite should pass. Output: " << output;
+        EXPECT_TRUE(output.find("MathSuite PPPP (4/4)") != std::string::npos) << "Wrong cells. Output: " << output;
+        EXPECT_TRUE(output.find("StringSuite P") == std::string::npos) << "Unexpected suite. Output: " << output;
+    }
+}
+
+// A fast child has no holder thread, so the lock test fails there
+TEST_F(ExampleTests, DefaultMainDeathTestsAreThreadsafe)
+{
+    std::string executable = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
+
+    int exit_code = -1;
+    const std::string output =
+        strip_ansi(run_command(executable + " --test=DeathStyleTests.ChildHasOtherThreads", &exit_code));
+
+    EXPECT_EQ(exit_code, 0) << "The death test should get the lock. Output: " << output;
+}
+
+TEST_F(ExampleTests, FastDeathTestStyleStillWins)
+{
+    std::string default_main = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(default_main)) << "Default main example executable not found: " << default_main;
+    std::string filter_example = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(filter_example)) << "Filter example executable not found: " << filter_example;
+
+    int exit_code = -1;
+
+    // Test 1: GTEST_DEATH_TEST_STYLE=fast
+    {
+        scoped_env_var style("GTEST_DEATH_TEST_STYLE", "fast");
+        scoped_env_var expected("DEFAULT_MAIN_EXPECT_DEATH_STYLE", "fast");
+        const std::string output =
+            strip_ansi(run_command(default_main + " --test=DeathStyleTests.MatchesExpectedStyle", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The style should be fast. Output: " << output;
+    }
+
+    // Test 2: --gtest_death_test_style=fast
+    {
+        const std::string output = strip_ansi(run_command(
+            filter_example + " --expect-fast-style --suite=DeathSuite --gtest_death_test_style=fast", &exit_code));
+
+        EXPECT_EQ(exit_code, 0) << "The style should be fast. Output: " << output;
+    }
+}
+
+TEST_F(ExampleTests, FilterExampleDeathTestPassesWithInitWithoutArguments)
+{
+    std::string executable = get_executable_path("filter");
+    ASSERT_TRUE(executable_exists(executable)) << "Filter example executable not found: " << executable;
+
+    int exit_code = -1;
+    const std::string output =
+        strip_ansi(run_command(executable + " --init-without-arguments --suite=DeathSuite", &exit_code));
+
+    EXPECT_EQ(exit_code, 0) << "The death test should pass. Output: " << output;
+}
+
 #ifndef _WIN32
+// argv[0] has no directory here, so a threadsafe child couldn't be started
+TEST_F(ExampleTests, DefaultMainDeathTestPassesWhenStartedThroughPath)
+{
+    std::string executable = get_executable_path("default_main");
+    ASSERT_TRUE(executable_exists(executable)) << "Default main example executable not found: " << executable;
+
+    const std::size_t slash = executable.rfind('/');
+    const std::string command = "cd \"" + ::testing::TempDir() + "\" && PATH=\"" + executable.substr(0, slash) +
+                                ":$PATH\" " + executable.substr(slash + 1) + " --test=ChildFilterTests.ExitDeathTest";
+
+    int exit_code = -1;
+    const std::string output = strip_ansi(run_command(command, &exit_code));
+
+    EXPECT_EQ(exit_code, 0) << "The death test should pass. Output: " << output;
+}
+
 TEST_F(ExampleTests, BasicExampleInteractiveRedrawsGrid)
 {
     std::string executable = get_executable_path("basic");

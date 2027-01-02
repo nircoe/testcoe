@@ -14,6 +14,7 @@ extern bool g_fail_first_round;
 extern bool g_skip_first_round;
 extern bool g_slow_first_round;
 extern bool g_throw_in_addition;
+extern bool g_expect_fast_style;
 
 class skip_environment : public ::testing::Environment
 {
@@ -52,6 +53,9 @@ void print_help()
     std::cout << "  --fail-global-setup Make a global environment's SetUp() fail" << std::endl;
     std::cout << "  --fail-global-teardown Make a global environment's TearDown() fail" << std::endl;
     std::cout << "  --catch-throw    Make MathSuite.Addition throw, and catch it in main()" << std::endl;
+    std::cout << "  --expect-fast-style Make DeathSuite.Exit fail unless the death test style is fast" << std::endl;
+    std::cout << "  --filter-before-init Set the filter to StringSuite.* before testcoe::init()" << std::endl;
+    std::cout << "  --init-without-arguments Call testcoe::init() without argc and argv" << std::endl;
     std::cout << std::endl;
 }
 
@@ -65,6 +69,17 @@ int main(int argc, char **argv)
     std::cout << "You can run all tests, a specific test suite, or a single test." << std::endl;
     std::cout << std::endl;
 
+    // These two change how testcoe starts, so they are read before init()
+    for (int i = 1; i < argc; ++i)
+    {
+        const std::string arg = argv[i];
+        if (arg == "--filter-before-init")
+            GTEST_FLAG_SET(filter, "StringSuite.*");
+        else if (arg == "--init-without-arguments")
+            testcoe::init();
+    }
+
+    // Ignored after init() without arguments
     testcoe::init(&argc, argv);
 
     bool show_help = false;
@@ -89,6 +104,8 @@ int main(int argc, char **argv)
             g_slow_first_round = true;
         else if (arg == "--catch-throw")
             g_throw_in_addition = true;
+        else if (arg == "--expect-fast-style")
+            g_expect_fast_style = true;
         else if (arg == "--fail-suite-setup")
             g_fail_suite_setup = true;
         else if (arg == "--fail-suite-teardown")

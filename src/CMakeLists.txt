@@ -2,6 +2,7 @@ add_library(testcoe_core STATIC
     testcoe/grid_listener.cpp
     testcoe/signal_handler.cpp
     testcoe/stack_trace.cpp
+    testcoe/utils/env.cpp
     testcoe/utils/terminal.cpp
     testcoe.cpp
 )
