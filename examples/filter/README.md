@@ -142,8 +142,7 @@ Runs `StringSuite`, the filter set in code wins.
 ```bash
 ./filter_example --init-without-arguments --suite=DeathSuite
 ```
-`testcoe::init()` leaves the death test style as it is.\
-Don't run a death test this way on Windows, the child never learns it's a child and starts another one.
+`testcoe::init()` leaves the death test style as it is.
 
 ### Check the death test style:
 ```bash

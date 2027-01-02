@@ -14,8 +14,12 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <utility>
 #include <vector>
+#ifdef _WIN32
+    #include <cstdlib>
+#endif
 
 namespace testcoe
 {
@@ -110,6 +114,32 @@ namespace testcoe
             ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
     }
 
+#ifdef _WIN32
+    // A death test child gets the parent's command line plus a filter and an internal flag. InitGoogleTest() without
+    // arguments reads neither, so the child would start children forever. The rest of the line is left out, the parent
+    // didn't read it either.
+    template <typename Char>
+    static void read_death_test_flags(int count,
+                                      Char **arguments,
+                                      std::basic_string_view<std::type_identity_t<Char>> filter_prefix,
+                                      std::basic_string_view<std::type_identity_t<Char>> death_test_prefix)
+    {
+        Char *filter = nullptr;
+        Char *death_test = nullptr;
+        for (int i = 1; i < count; ++i)
+        {
+            const std::basic_string_view<Char> argument = arguments[i];
+            if (argument.starts_with(filter_prefix)) filter = arguments[i];
+            if (argument.starts_with(death_test_prefix)) death_test = arguments[i];
+        }
+        if (!death_test) return;
+
+        Char *child_arguments[] = {arguments[0], filter, death_test, nullptr};
+        int child_count = 3;
+        ::testing::InitGoogleTest(&child_count, child_arguments);
+    }
+#endif
+
     static int report_error(std::string_view reason)
     {
         std::cerr << "Error: " << reason << std::endl;
@@ -137,6 +167,14 @@ namespace testcoe
         if (s_initialized) return;
 
         apply_testcoe_variables();
+#ifdef _WIN32
+        // A wmain program has no __argv
+        if (__wargv)
+            read_death_test_flags(__argc, __wargv, L"--gtest_filter=", L"--gtest_internal_run_death_test=");
+        else
+            read_death_test_flags(__argc, __argv, "--gtest_filter=", "--gtest_internal_run_death_test=");
+#endif
+        // Does nothing in a child that was just initialized
         ::testing::InitGoogleTest();
 
         init_helper();

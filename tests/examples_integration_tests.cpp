@@ -1356,9 +1356,6 @@ TEST_F(ExampleTests, FastDeathTestStyleStillWins)
     }
 }
 
-// On Windows the death test child is told what it is on its command line, which init() without arguments never reads,
-// so it would start children forever
-#ifndef _WIN32
 TEST_F(ExampleTests, FilterExampleDeathTestPassesWithInitWithoutArguments)
 {
     std::string executable = get_executable_path("filter");
@@ -1371,6 +1368,7 @@ TEST_F(ExampleTests, FilterExampleDeathTestPassesWithInitWithoutArguments)
     EXPECT_EQ(exit_code, 0) << "The death test should pass. Output: " << output;
 }
 
+#ifndef _WIN32
 // argv[0] has no directory here, so a threadsafe child couldn't be started
 TEST_F(ExampleTests, DefaultMainDeathTestPassesWhenStartedThroughPath)
 {
