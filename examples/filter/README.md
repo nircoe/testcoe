@@ -126,6 +126,31 @@ The second run reports only its own results and exits 0.
 The first run takes over a second.\
 The second run's `Time Elapsed` doesn't include it.
 
+### Filter with a variable:
+```bash
+TESTCOE_FILTER="StringSuite.*" ./filter_example
+```
+`--suite`, `--test` and `--gtest_filter` win over it.
+
+### Set a filter in code before init:
+```bash
+TESTCOE_FILTER="MathSuite.*" ./filter_example --filter-before-init
+```
+Runs `StringSuite`, the filter set in code wins.
+
+### Init without arguments:
+```bash
+./filter_example --init-without-arguments --suite=DeathSuite
+```
+`testcoe::init()` leaves the death test style as it is.\
+Don't run a death test this way on Windows, the child never learns it's a child and starts another one.
+
+### Check the death test style:
+```bash
+./filter_example --expect-fast-style --suite=DeathSuite --gtest_death_test_style=fast
+```
+Without the flag the style is `threadsafe` and the run fails.
+
 ### Show help message:
 ```bash
 ./filter_example --help
@@ -133,7 +158,7 @@ The second run's `Time Elapsed` doesn't include it.
 
 ## Test Suites Available
 
-The example contains six test suites:
+The example contains seven test suites:
 
 1. **MathSuite** - Basic mathematical operations:
    - Addition
@@ -161,6 +186,9 @@ The example contains six test suites:
 
 6. **SetupSuite** - A suite whose hooks fail with `--fail-suite-setup` and `--fail-suite-teardown`:
    - NeedsSetup
+
+7. **DeathSuite** - A death test:
+   - Exit
 
 ## Key Points
 

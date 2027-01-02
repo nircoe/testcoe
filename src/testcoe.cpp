@@ -1,14 +1,16 @@
 #include <testcoe.hpp>
+#include <testcoe/utils/env.hpp>
 #include <testcoe/utils/terminal.hpp>
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
-#include <cstdlib>
+#include <cstdint>
 #include <expected>
 #include <format>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -45,20 +47,67 @@ namespace testcoe
 
     static bool read_skipped_as_failed()
     {
-#ifdef _MSC_VER
-        // MSVC flags std::getenv as unsafe (C4996), an error under /WX. MinGW may lack _dupenv_s.
-        char *value = nullptr;
-        std::size_t length = 0;
-        if (_dupenv_s(&value, &length, "TESTCOE_SKIPPED_AS_FAILED") != 0 || !value) return false;
-        std::string flag = value;
-        std::free(value);
-#else
-        const char *value = std::getenv("TESTCOE_SKIPPED_AS_FAILED");
-        if (!value) return false;
-        std::string flag = value;
-#endif
+        const std::string flag = internal::get_env("TESTCOE_SKIPPED_AS_FAILED").value_or("");
         // "0" counts as off, so CI can turn it off without unsetting it
         return !flag.empty() && flag != "0";
+    }
+
+    // Google Test's bools are on unless the value is "0"
+    static void apply_bool_variable(const std::string &name, bool &flag)
+    {
+        const std::optional<std::string> value = internal::get_env("TESTCOE_" + name);
+        if (!value) return;
+
+        const std::optional<std::string> gtest_value = internal::get_env("GTEST_" + name);
+        if (flag == (gtest_value && *gtest_value != "0")) flag = *value != "0";
+    }
+
+    // Google Test already read its GTEST_ variables into the flags. A flag that holds something else was set in code,
+    // so it stays.
+    static void apply_testcoe_variables()
+    {
+        if (const auto filter = internal::get_env("TESTCOE_FILTER"))
+        {
+            const std::string untouched = internal::get_env("GTEST_FILTER")
+                                              .or_else([] { return internal::get_env("TESTBRIDGE_TEST_ONLY"); })
+                                              .value_or("*");
+            if (::testing::GTEST_FLAG(filter) == untouched) ::testing::GTEST_FLAG(filter) = *filter;
+        }
+
+        if (const auto output = internal::get_env("TESTCOE_OUTPUT"))
+        {
+            const auto xml_file = internal::get_env("XML_OUTPUT_FILE");
+            const std::string untouched =
+                internal::get_env("GTEST_OUTPUT").value_or(xml_file ? "xml:" + *xml_file : "");
+            if (::testing::GTEST_FLAG(output) == untouched) ::testing::GTEST_FLAG(output) = *output;
+        }
+
+        apply_bool_variable("SHUFFLE", ::testing::GTEST_FLAG(shuffle));
+        apply_bool_variable("ALSO_RUN_DISABLED_TESTS", ::testing::GTEST_FLAG(also_run_disabled_tests));
+
+        if (const auto seed = internal::get_env("TESTCOE_RANDOM_SEED"))
+        {
+            std::int32_t untouched = 0;
+            if (const auto gtest_seed = internal::get_env("GTEST_RANDOM_SEED"))
+                testing::internal::ParseInt32(testing::Message() << "Environment variable GTEST_RANDOM_SEED",
+                                              gtest_seed->c_str(), &untouched);
+
+            std::int32_t value = 0;
+            if (testing::internal::ParseInt32(testing::Message() << "Environment variable TESTCOE_RANDOM_SEED",
+                                              seed->c_str(), &value) &&
+                ::testing::GTEST_FLAG(random_seed) == untouched)
+                ::testing::GTEST_FLAG(random_seed) = value;
+        }
+    }
+
+    static void default_to_threadsafe([[maybe_unused]] const char *program)
+    {
+#ifndef _WIN32
+        // Threadsafe runs the program again with execv(), which doesn't search PATH
+        if (!program || !std::string_view(program).contains('/')) return;
+#endif
+        if (!internal::get_env("GTEST_DEATH_TEST_STYLE") && ::testing::GTEST_FLAG(death_test_style) == "fast")
+            ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
     }
 
     static int report_error(std::string_view reason)
@@ -87,6 +136,7 @@ namespace testcoe
     {
         if (s_initialized) return;
 
+        apply_testcoe_variables();
         ::testing::InitGoogleTest();
 
         init_helper();
@@ -102,6 +152,8 @@ namespace testcoe
             return;
         }
 
+        apply_testcoe_variables();
+        default_to_threadsafe(argv[0]);
         ::testing::InitGoogleTest(argc, argv);
 
         init_helper();
@@ -194,6 +246,7 @@ namespace testcoe
     {
         constexpr std::string_view SUITE_FLAG = "--suite=";
         constexpr std::string_view TEST_FLAG = "--test=";
+        constexpr std::string_view FILTER_FLAG = "--filter=";
         constexpr std::string_view REPEAT_FLAG = "--repeat=";
 
         main_options options;
@@ -222,8 +275,7 @@ namespace testcoe
                 if (!options.filter.empty())
                     return std::unexpected(std::format("\"{}\" is a second selection, pass one", argument));
                 if (value.find_first_of("*?:-") != std::string_view::npos)
-                    return std::unexpected(std::format(
-                        "\"{}\" has a filter pattern, use the GTEST_FILTER environment variable for it", argument));
+                    return std::unexpected(std::format("\"{}\" has a filter pattern, use --filter= for it", argument));
 
                 if (is_suite)
                 {
@@ -236,6 +288,14 @@ namespace testcoe
                 if (dot == std::string_view::npos || dot == 0 || dot + 1 == value.size())
                     return std::unexpected(std::format("\"{}\" needs a value like SUITE.TEST", argument));
                 options.filter = value;
+            }
+            else if (argument.starts_with(FILTER_FLAG))
+            {
+                if (!options.filter.empty())
+                    return std::unexpected(std::format("\"{}\" is a second selection, pass one", argument));
+
+                options.filter = argument.substr(FILTER_FLAG.size());
+                if (options.filter.empty()) return std::unexpected(std::format("\"{}\" needs a pattern", argument));
             }
             else if (argument.starts_with(REPEAT_FLAG))
             {
@@ -283,6 +343,7 @@ namespace testcoe
                   << "  --list             List every test\n"
                   << "  --suite=NAME       Run one test suite\n"
                   << "  --test=SUITE.TEST  Run one test\n"
+                  << "  --filter=PATTERN   Run the tests that match a GTEST_FILTER pattern\n"
                   << "  --repeat=N         Run the tests N times\n\n"
                   << "Test suites:\n";
 

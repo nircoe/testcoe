@@ -20,6 +20,19 @@
 //
 // While tests run, their stdout (std::cout, printf, std::print) is discarded and std::cerr is hidden.
 // Other writes to stderr, such as fprintf(stderr, ...), stay visible.
+//
+// TESTCOE_FILTER, TESTCOE_OUTPUT, TESTCOE_SHUFFLE, TESTCOE_RANDOM_SEED and TESTCOE_ALSO_RUN_DISABLED_TESTS work like
+// the GTEST_ variables with the same names. Command-line flags and filters set in code win over them, and they win over
+// GTEST_. Values mean what they mean to Google Test: a bool is on unless "0" (an empty value is on), and an empty
+// TESTCOE_FILTER runs no tests.
+//
+// init(argc, argv) and run_main() make "threadsafe" the default death test style. Outside Windows it stays "fast" when
+// the program is started through PATH. GTEST_DEATH_TEST_STYLE and --gtest_death_test_style still win, and you can set
+// "fast" in code after init(). Threadsafe runs main() and the global setup again in each death test.
+// GTEST_FLAG_SET(filter, ...) after init() breaks death tests.
+//
+// You don't need to call ::testing::InitGoogleTest(). Calling it before init() isn't supported: death tests can fail,
+// command-line flags can be overridden and TESTCOE_OUTPUT has no effect.
 namespace testcoe
 {
     void init();
@@ -34,9 +47,10 @@ namespace testcoe
     int run_suite(const std::string &suite_name);
     int run_test(const std::string &suite_name, const std::string &test_name);
 
-    // init() and run() with the flags --help, --list, --suite=NAME, --test=SUITE.TEST and --repeat=N.
+    // init() and run() with the flags --help, --list, --suite=NAME, --test=SUITE.TEST, --filter=PATTERN and --repeat=N.
     // Call it instead of them, and don't call ::testing::InitGoogleTest() first.
-    // --suite and --test take exact names (use GTEST_FILTER for patterns), --repeat wins over GTEST_REPEAT.
+    // --suite and --test take exact names, --filter takes GTEST_FILTER patterns and wins over TESTCOE_FILTER and
+    // GTEST_FILTER. Pass one of the three. --repeat wins over GTEST_REPEAT.
     // An unknown argument or a bad value returns 1 before any test runs, --gtest_* flags included.
     // Google Test's GTEST_* environment variables still work.
     // testcoe's own main() calls this. A main() in your sources or libraries, or GTest::gmock_main, replaces it.

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <cstddef>
 #include <optional>
 #include <string>
 
 #ifdef TESTCOE_ENABLE_TEST_HOOKS
+    #include <testcoe/utils/env.hpp>
     #include <cstdlib>
 #endif
 
@@ -17,17 +17,7 @@ namespace testcoe
 #ifdef TESTCOE_ENABLE_TEST_HOOKS
         inline std::optional<long long> hook_value(const std::string &name)
         {
-    #ifdef _MSC_VER
-            // MSVC flags std::getenv as unsafe (C4996), an error under /WX. MinGW may lack _dupenv_s.
-            char *env = nullptr;
-            std::size_t length = 0;
-            _dupenv_s(&env, &length, "TESTCOE_TEST_HOOK");
-            std::string spec = env ? env : "";
-            std::free(env);
-    #else
-            const char *env = std::getenv("TESTCOE_TEST_HOOK");
-            std::string spec = env ? env : "";
-    #endif
+            std::string spec = get_env("TESTCOE_TEST_HOOK").value_or("");
             // the trailing '=' keeps a bare name matching and stops "dladdr" matching "dladdr_fail"
             spec += '=';
             const std::string key = name + '=';

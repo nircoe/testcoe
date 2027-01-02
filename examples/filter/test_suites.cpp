@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@ bool g_fail_first_round = false;
 bool g_skip_first_round = false;
 bool g_slow_first_round = false;
 bool g_throw_in_addition = false;
+bool g_expect_fast_style = false;
 
 //==============================================================================
 // MathSuite (basic math operations)
@@ -161,4 +163,18 @@ TEST_F(SetupSuite, NeedsSetup)
 {
     std::cout << "Running SetupSuite.NeedsSetup" << std::endl;
     SUCCEED();
+}
+
+//==============================================================================
+// DeathSuite (a death test, and a style check for --expect-fast-style)
+//==============================================================================
+
+TEST(DeathSuite, Exit)
+{
+    std::cout << "Running DeathSuite.Exit" << std::endl;
+    if (g_expect_fast_style)
+    {
+        EXPECT_EQ(GTEST_FLAG_GET(death_test_style), "fast");
+    }
+    EXPECT_EXIT(std::exit(3), ::testing::ExitedWithCode(3), "");
 }

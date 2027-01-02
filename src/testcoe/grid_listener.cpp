@@ -3,6 +3,7 @@
 #include <testcoe/test_hooks.hpp>
 #include <testcoe/utils/terminal.hpp>
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <iomanip>
 #include <iostream>
